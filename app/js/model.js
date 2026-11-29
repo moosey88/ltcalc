@@ -178,7 +178,7 @@ function potBudget(id,k){const pt=potOf(planFor(k),id);if(!inPot(pt,k))return nu
 /* the same amount going out and coming back within five days (money moved between your own accounts): both lines cancel */
 let PT=null;
 function ptMap(){if(PT)return PT;PT=new Map();const rows=[];Object.keys(TX).forEach(k=>(TX[k]||[]).forEach(t=>{if(t.s==='nw'&&t.p==='bank'&&!t.nopt&&Math.abs(t.a)>=20)rows.push(t)}));
-  const outs=rows.filter(t=>t.a<0&&['v_acash','v_scash','v_other','_skip'].includes(t.c)).sort((x,y)=>x.d<y.d?-1:1),ins=rows.filter(t=>t.a>0&&['_inc','v_other'].includes(t.c)),used=new Set();
+  const outs=rows.filter(t=>t.a<0&&['v_acash','v_scash','v_other'].includes(t.c)).sort((x,y)=>x.d<y.d?-1:1),ins=rows.filter(t=>t.a>0&&['_inc','v_other'].includes(t.c)),used=new Set();
   outs.forEach(o=>{let best=null,bg=9e9;ins.forEach(i=>{if(used.has(i.id)||Math.abs(i.a+o.a)>0.005)return;const g=Math.abs(parseISO(i.d)-parseISO(o.d))/DAY;if(g<=5&&g<bg){bg=g;best=i}});if(best){used.add(best.id);PT.set(o.id,best);PT.set(best.id,o)}});return PT}
 const ptOf=t=>(t&&t.id&&ptMap().get(t.id))||null;
 /* cash that comes in always counts as that person's contribution to the household, on top of what is planned from the bank */
