@@ -24,7 +24,7 @@ function reviewPanel(){const rows=reviewRows();if(!rows.length)return'';
   ${sure.length?`<div class="rvsec"><span class="lbl">Looks right (${sure.length})</span><button class="btn" data-act="rvall">Approve all ${sure.length}</button></div>${sure.slice(0,60).map(reviewRow).join('')}`:''}
   </div></div>`}
 function approveRow(m,id,cv,learn){const t=(TX[m]||[]).find(x=>x.id===id);if(!t)return;
-  if(cv!=null&&cv!==''){const c=cv.split(':')[0],sc=cv.split(':')[1];if(c!==t.c||(sc||undefined)!==t.sc){audit('Re-categorised in review',`${GBP2(Math.abs(t.a))} "${(t.t||'').slice(0,40)}": ${rvLabel(t)} to ${c==='_skip'?'Bill, debt or transfer':c==='_inc'?'Money in':(catName({vars:allVars()},c)||c)}`);t.c=c;t.sc=sc||undefined}if(learn)learnRule(t,t.c,t.sc)}
+  if(cv!=null&&cv!==''){const c=cv.split(':')[0],sc=cv.split(':')[1];if(c!==t.c||(sc||undefined)!==t.sc){audit('Re-categorised in review',`${GBP2(Math.abs(t.a))} "${(t.t||'').slice(0,40)}": ${rvLabel(t)} to ${c==='_skip'?'Bill, debt or transfer':c==='_inc'?'Money in':(catName({vars:allVars()},c)||c)}`);t.c=c;t.sc=sc||undefined;t.how='typed';t.why='You chose this category'}if(learn)learnRule(t,t.c,t.sc)}
   else if(!t.c){toast('Choose a category first');return false}
   if(rvExtra(t)){t.note=t.note||'Extra this month';t.why='Approved as an extra'}
   delete t.rv;t.how=t.how||'approved';saveTx(m)}
@@ -34,6 +34,17 @@ function fixBillMatches(){let any=false;Object.keys(TX).forEach(m=>{let ch=false
   if(t.cb||t.s!=='nw'||!(t.a<0)||t.c==='_skip'||!['rule','builtin','none'].includes(t.how))return;t.cb=1;
   const r=classifyWhy(t.t,t.a);if(r.c==='_skip'&&r.how==='bill'&&/^Matches your bill/.test(r.why)){t.c='_skip';t.sc=undefined;t.how=r.how;t.why=r.why;ch=true}});
   if(ch){saveTx(m);any=true}});if(any)invalidate();return any}
+/* amount rules from November 2026: shopping under £30 is a top-up shop (the rest main shop), coffee chains and petrol-station payments under £30 are takeaways, coffees and snacks, bigger petrol-station payments are fuel (Car and travel). Anything you set by hand is left alone. */
+const RULE_FROM='2026-11-01';
+function applyAmountRules(t){
+  if(!t||t.d<RULE_FROM||!(t.a<0)||(t.s!=='nw'&&t.s!=='amex')||!['rule','builtin','none',undefined].includes(t.how))return false;
+  const D=cleanD(t.t).toUpperCase(),amt=-t.a;let ch=false;
+  if(/\b(SHELL|BP|ESSO|TEXACO|JET)\b/.test(D)&&!/COFFEE|CAFE|DELI/.test(D)&&(t.c==='_skip'||t.c==='v_rest'||t.c==='v_car'||t.c==='v_take'||!t.c)){
+    const c=amt<30?'v_take':'v_car';if(t.c!==c||t.sc){t.c=c;t.sc=undefined;t.how='rule';t.why=amt<30?'Snack on the go (petrol station, under £30)':'Fuel (petrol station, £30 or more)';ch=true}}
+  else if(/STARBUCKS|COSTA|PRET A|\bPRET\b/.test(D)&&t.c==='v_rest'){t.c='v_take';t.sc=undefined;ch=true}
+  else if(t.c==='v_shop'&&t.sc!=='entertain'){const sc=amt<30?'topup':'main';if(t.sc!==sc){t.sc=sc;ch=true}}
+  return ch}
+function fixAmountRules(){let any=false;Object.keys(TX).forEach(m=>{if(m+'-01'<RULE_FROM)return;let ch=false;(TX[m]||[]).forEach(t=>{if(t.ar)return;t.ar=1;if(applyAmountRules(t))ch=true;else ch=ch||false;});if(ch){saveTx(m);any=true}});if(any)invalidate();return any}
 /* one-off repair: payments wrongly filed as a bill (a short keyword such as "car" matched "card") */
 function fixWeakClass(){let any=false;const P=curPlan();
   const weak=D=>P.bills.some(b=>{const k=bkey(b);return k&&D.includes(k)&&!keyHit(D,k)})&&!P.bills.some(b=>bkey(b)&&keyHit(D,bkey(b)));
