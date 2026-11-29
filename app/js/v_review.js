@@ -3,8 +3,8 @@ const RV_SURE=new Set(['known','rule','bill','typed']);
 const rvLabel=t=>t.c==='_skip'?'Bill, debt or transfer':t.c==='_inc'?'Money in':t.c==='_amexpay'?'Amex payment':t.c==='_cashout'||t.c==='_cashin'?'Cash':t.c?(subName(t.c,t.sc)?subName(t.c,t.sc):((allVars().find(v=>v.id===t.c)||{}).name||t.c)):'Not sorted';
 function reviewRows(){const out=[];Object.keys(TX).sort().reverse().forEach(m=>(TX[m]||[]).slice().sort((a,b)=>a.d<b.d?1:-1).forEach(t=>{if(t.rv==='p')out.push({t,m})}));return out}
 const reviewCount=()=>reviewRows().length;
-const rvLook=t=>{const a=allowInfo(t);if(a&&(t.how==='check'||t.how==='known'))return a.over>0;return!RV_SURE.has(t.how)||t.c===''||t.c==null};
-const rvWhy=t=>{const a=allowInfo(t);if(a&&(t.how==='check'||t.how==='known'))return a.over>0?`${GBP2(a.extra)} of this is over ${a.name} (${GBP(a.plan)}) for ${fmonthLong(a.am)}. An extra, or a mistake?`:`Part of ${a.name}: ${GBP2(a.run)} of ${GBP(a.plan)} for ${fmonthLong(a.am)} so far`;return t.why||''};
+const rvLook=t=>{if(ptOf(t))return false;const a=allowInfo(t);if(a&&(t.how==='check'||t.how==='known'))return a.over>0;return!RV_SURE.has(t.how)||t.c===''||t.c==null};
+const rvWhy=t=>{const pp=ptOf(t);if(pp)return`Passed through: ${GBP2(Math.abs(pp.a))} ${t.a<0?'came back':'went out'} on ${fdate(parseISO(pp.d))}, so the two cancel`;const a=allowInfo(t);if(a&&(t.how==='check'||t.how==='known'))return a.over>0?`${GBP2(a.extra)} of this is over ${a.name} (${GBP(a.plan)}) for ${fmonthLong(a.am)}. An extra, or a mistake?`:`Part of ${a.name}: ${GBP2(a.run)} of ${GBP(a.plan)} for ${fmonthLong(a.am)} so far`;return t.why||''};
 const rvExtra=t=>/An extra, or a mistake\?/.test(rvWhy(t));
 const rvName=t=>{const s=cleanD(t.t).toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());return s.length>38?s.slice(0,37)+'…':s};
 function learnRule(t,c,sc){const kw=merchKey(cleanD(t.t)).toUpperCase();if(c&&kw&&kw!=='OTHER'&&t.s!=='man'&&kw.length>2&&!STATE.rules.find(r=>r.k===kw))STATE.rules.push({k:kw,c,s:sc})}

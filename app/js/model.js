@@ -170,7 +170,17 @@ function forMonth(t){const own=t.d.slice(0,7);if(t.fm)return t.fm;if(t.s!=='nw'|
   const y=+t.d.slice(0,4),mo=+t.d.slice(5,7)-1;if(+t.d.slice(8)<dim(y,mo)-n+1)return own;
   const ok=(o.inc&&t.c==='_inc'&&t.a>0)||(o.spend&&(t.c==='v_acash'||t.c==='v_scash')&&t.a<0)||(o.bills&&t.c==='_skip'&&t.a<0);return ok?addMonthsK(own,1):own}
 const eomZone=t=>{if(t.s!=='nw'||t.p!=='bank')return false;const n=+EOM().days||0,y=+t.d.slice(0,4),mo=+t.d.slice(5,7)-1;return n>0&&+t.d.slice(8)>=dim(y,mo)-n+1};
-function monthRows(m){const pm=addMonthsK(m,-1);return[...(TX[m]||[]),...(TX[pm]||[])].filter(t=>t.s!=='tick'&&forMonth(t)===m)}
+function monthRows(m){const pm=addMonthsK(m,-1);return[...(TX[m]||[]),...(TX[pm]||[])].filter(t=>t.s!=='tick'&&forMonth(t)===m&&!ptOf(t))}
+/* a pot: one budget shared over several months (Christmas). The first month gets the whole amount, later months what is left of it. */
+const potOf=(P,id)=>{const v=((P&&P.vars)||[]).find(x=>x.id===id);return v&&v.pot||null};
+const inPot=(pt,k)=>!!pt&&k>=pt.from&&k<=pt.to;
+function potBudget(id,k){const pt=potOf(planFor(k),id);if(!inPot(pt,k))return null;let left=pt.total;for(let q=pt.from;q<k;q=addMonthsK(q,1))left-=spentIn(q,id);return Math.max(0,left)}
+/* the same amount going out and coming back within five days (money moved between your own accounts): both lines cancel */
+let PT=null;
+function ptMap(){if(PT)return PT;PT=new Map();const rows=[];Object.keys(TX).forEach(k=>(TX[k]||[]).forEach(t=>{if(t.s==='nw'&&t.p==='bank'&&!t.nopt&&Math.abs(t.a)>=20)rows.push(t)}));
+  const outs=rows.filter(t=>t.a<0&&['v_acash','v_scash','v_other','_skip'].includes(t.c)).sort((x,y)=>x.d<y.d?-1:1),ins=rows.filter(t=>t.a>0&&['_inc','v_other'].includes(t.c)),used=new Set();
+  outs.forEach(o=>{let best=null,bg=9e9;ins.forEach(i=>{if(used.has(i.id)||Math.abs(i.a+o.a)>0.005)return;const g=Math.abs(parseISO(i.d)-parseISO(o.d))/DAY;if(g<=5&&g<bg){bg=g;best=i}});if(best){used.add(best.id);PT.set(o.id,best);PT.set(best.id,o)}});return PT}
+const ptOf=t=>(t&&t.id&&ptMap().get(t.id))||null;
 /* cash that comes in always counts as that person's contribution to the household, on top of what is planned from the bank */
 const cashIncOf=e=>e.type==='in'?(e.inc||(e.who==='Sander'?'i_sander':e.who==='Annie'?'i_annie':null)):null;
 const cashInFor=(k,id)=>sum((STATE.cash||[]).filter(e=>cashIncOf(e)===id&&(e.d||'').slice(0,7)===k),e=>e.a);

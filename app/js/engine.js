@@ -15,7 +15,13 @@ function buildGoals(P,st){
   return[...(P.tax||[]).map(t=>({id:t.id,name:t.name,kind:'tax',target:(t.last||0)*((t.adj??100)/100),saved:(st.taxSaved||{})[t.id]||0,date:t.date,monthly:0,spend:true,amex:false,pri:0})),
          ...(P.goals||[]).map(g=>({...g,kind:g.kind||'other',spend:true,saved:(st.goalSaved||{})[g.id]||0,pri:1}))]}
 function payDateOf(P,y,m){const md=Math.max(...P.income.map(i=>i.day),28);return U(y,m,Math.min(md,dim(y,m)))}
-function simulate(o={}){
+/* a shared pot is spent evenly over what is left of its period, from what is left in it today */
+let POTC={};
+function potDay(v,t,start){const key=v.id+'|'+start;if(!POTC[key]){const pt=v.pot,y1=+pt.to.slice(0,4),m1=+pt.to.slice(5,7)-1,endT=U(y1,m1,dim(y1,m1)),from=Math.max(start,U(+pt.from.slice(0,4),+pt.from.slice(5,7)-1,1));
+  let spent=0;for(let q=pt.from;q<=pt.to&&q<=ym(start);q=addMonthsK(q,1))spent+=spentIn(q,v.id);
+  POTC[key]={a:Math.max(0,pt.total-spent)/Math.max(1,Math.round((endT-from)/864e5)+1),from,endT}}
+  const c=POTC[key];return t>=c.from&&t<=c.endT?c.a:0}
+function simulate(o={}){POTC={};
   const st=o.state||STATE,asOf=o.asOf||st.asOf,planOf=o.planOf||planFor,horizon=o.horizon||24;
   const s0=parseISO(asOf)+DAY,sd=new Date(s0),end=U(sd.getUTCFullYear(),sd.getUTCMonth()+horizon,sd.getUTCDate()),start=s0;
   const P0=planOf(ym(start)),A0=P0.amex;
@@ -69,7 +75,7 @@ function simulate(o={}){
     const share=Math.min(1,Math.max(0,(P.amexShare||0)/100)),curM=(k===ym(start));
     const daysLeft=curM?Math.max(1,n-new Date(start).getUTCDate()+1):n;
     const xcat=new Set((P.transfers||[]).map(x=>x.catId));
-    P.vars.forEach(v=>{if(xcat.has(v.id))return;const rem=curM?Math.max(0,v.budget-spentIn(k,v.id)):v.budget;const a=rem/daysLeft;if(a<=0)return;const cp=v.cardOK?a*share:0;cycle+=cp;cardSpend+=cp;bank-=a-cp;M.vars+=a;if(v.id==='v_round')pots.ru+=a});
+    P.vars.forEach(v=>{if(xcat.has(v.id))return;let a;if(inPot(v.pot,k)){a=potDay(v,t,start)}else{const rem=curM?Math.max(0,v.budget-spentIn(k,v.id)):v.budget;a=rem/daysLeft}if(a<=0)return;const cp=v.cardOK?a*share:0;cycle+=cp;cardSpend+=cp;bank-=a-cp;M.vars+=a;if(v.id==='v_round')pots.ru+=a});
     (xfer[t]||[]).forEach(x=>{const rem=typeof xferRemaining==='function'&&!o.state?xferRemaining(k,x):x.amount;if(!tickRow(k,x.id)){bank-=rem;events.push({t,k:'xfer',n:x.name,a:-rem})}M.xfer+=x.amount});
     (P.oneoffs||[]).forEach(oo=>{if(oo.date!==ds)return;M.one+=oo.amount;events.push({t,k:'one',n:oo.name,a:-oo.amount,pay:oo.pay});
       if(oo.pay==='amex'){cycle+=oo.amount;cardSpend+=oo.amount}else if(oo.pay==='savings'){const tk=Math.min(pots.general,oo.amount);pots.general-=tk;bank-=oo.amount-tk}else bank-=oo.amount});

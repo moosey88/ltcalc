@@ -242,3 +242,4 @@ select{max-width:100%}
 .fl2{display:inline-block;font-size:12px;font-weight:700;color:var(--bank);background:var(--bank-bg);border-radius:999px;padding:1px 9px}
 .fl2{display:inline-block;font-size:12px;font-weight:700;color:var(--bank);background:var(--bank-bg);border-radius:999px;padding:1px 9px}
 .lx .btn{white-space:nowrap}
+.ptbox{background:var(--bank-bg);border:1px dashed var(--bank);border-radius:12px;padding:10px 14px;margin-top:12px}.ptr{display:grid;grid-template-columns:90px 1fr 100px;gap:10px;padding:3px 0}

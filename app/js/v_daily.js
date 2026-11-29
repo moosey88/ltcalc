@@ -80,8 +80,8 @@ function monthRecords(k){
   return{src:'none',rows:[]}}
 function budgetsOf(k){
   const h=normHist(k);if(h&&h.hasActual){const o={};allVars().forEach(v=>o[v.id]=h.vars[v.id]?h.vars[v.id].f:0);return o}
-  const P=planFor(k),o={};allVars().forEach(v=>{const x=P.vars.find(y=>y.id===v.id);o[v.id]=x?x.budget:0});return o}
-function catTotalsFor(k){const rec=monthRecords(k);const by={};let unc=0;rec.rows.forEach(t=>{if(!isSpendCat(t.c))return;if(!t.c){unc+=-t.a;return}by[t.c]=(by[t.c]||0)-t.a});
+  const P=planFor(k),o={};allVars().forEach(v=>{const x=P.vars.find(y=>y.id===v.id),pb=potBudget(v.id,k);o[v.id]=pb!=null?pb:x?x.budget:0});return o}
+function catTotalsFor(k){const rec=monthRecords(k);const by={};let unc=0;rec.rows.forEach(t=>{if(!isSpendCat(t.c)||ptOf(t))return;if(!t.c){unc+=-t.a;return}by[t.c]=(by[t.c]||0)-t.a});
   const h=normHist(k);if(rec.src==='sheet'&&h)allVars().forEach(v=>{by[v.id]=h.vars[v.id]?h.vars[v.id].a:0});return{by,unc,src:rec.src}}
 function vDaily(){
   if(view.mRoll!==thisMonthK()){view.mRoll=thisMonthK();view.m=thisMonthK()}
@@ -159,7 +159,7 @@ function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
   const row=t=>{const nt=rowNote(t),ed=view.ne===t.id,am=t.p==='amex'||t.s==='amex',x=xrefInfo(t,XC),pd=t.p==='cash'?'k':am?'a':'d',inc=t.a>0;
     const edit=src!=='sheet'&&t.id&&t.s!=='tick'&&(!t.c||allVars().some(v=>v.id===t.c));
     const cat=edit?`<select class="rcat ${t.c?'':'un'}" data-rc="${esc(t.id)}" data-m="${t.d.slice(0,7)}" aria-label="Category" title="Change the category of this one transaction. The merchant rule is not changed.">${t.c?'':'<option value="">Needs a category</option>'}${catOptions(t.c||'',t.sc)}</select>`:`<span class="catc ${inc?'in':''}">${esc(catLabel(t))}</span>`;
-    return`<div class="lr"><i class="pd ${pd}" title="${pd==='k'?'Cash':pd==='a'?'Amex':'Debit'}"></i><div class="lm"><span class="nm">${nm(t)}</span>${t.a>0&&t.c&&isSpendCat(t.c)?' <span class="pill good">refund</span>':''}${t.s==='tick'?' <span class="pill good">ticked</span>':''}${t.rv==='p'?' <span class="fl" title="Waiting for your approval">check</span>':''}${forMonth(t)!==t.d.slice(0,7)?` <span class="fl2">counts towards ${fmonthLong(forMonth(t)).split(' ')[0]}</span>`:''}${x&&(x.k==='bad'||x.k==='wt'&&t.a<0)?` <span class="xr ${x.k}" title="${x.k==='bad'?'Does not match the statement':'Waiting for the next statement upload'}">${esc(x.txt)}</span>${x.fix?` <button class="btn ghost sm" data-act="xreffix" data-id="${esc(x.fix.id)}" data-m="${x.fix.m}" data-to="${x.fix.to}">${esc(x.fix.label)}</button>`:''}`:''}
+    return`<div class="lr"><i class="pd ${pd}" title="${pd==='k'?'Cash':pd==='a'?'Amex':'Debit'}"></i><div class="lm"><span class="nm">${nm(t)}</span>${t.a>0&&t.c&&isSpendCat(t.c)?' <span class="pill good">refund</span>':''}${t.s==='tick'?' <span class="pill good">ticked</span>':''}${t.rv==='p'?' <span class="fl" title="Waiting for your approval">check</span>':''}${forMonth(t)!==t.d.slice(0,7)?` <span class="fl2">counts towards ${fmonthLong(forMonth(t)).split(' ')[0]}</span>`:''}${ptOf(t)?' <span class="fl2" title="The same amount went the other way within five days, so the two cancel">passed through</span>':''}${x&&(x.k==='bad'||x.k==='wt'&&t.a<0)?` <span class="xr ${x.k}" title="${x.k==='bad'?'Does not match the statement':'Waiting for the next statement upload'}">${esc(x.txt)}</span>${x.fix?` <button class="btn ghost sm" data-act="xreffix" data-id="${esc(x.fix.id)}" data-m="${x.fix.m}" data-to="${x.fix.to}">${esc(x.fix.label)}</button>`:''}`:''}
      ${am?`<div class="small muted">${esc(amexDueText(t))}</div>`:''}
      ${ed?`<span class="rnrow"><input type="text" id="ne_in" value="${esc(nt)}" placeholder="Add a note" data-nid="${esc(t.id)}" data-m="${t.d.slice(0,7)}"><button class="btn sm" data-act="rownotesave" data-id="${esc(t.id)}" data-m="${t.d.slice(0,7)}">Save</button></span>`:`<div class="nt2">${nt?esc(nt):''}<button class="nbtn" data-act="rownote" data-id="${esc(t.id)}" title="${nt?'Change the note':'Add a note'}">${nt?'✎':'+ note'}</button></div>`}</div>
      <span class="lc">${cat}</span><span class="la ${inc?'pos':''}">${inc?'+':'−'}${GBP2(Math.abs(t.a))}</span><span class="lx">${t.fm||eomZone(t)?`<button class="btn ghost sm" data-act="fm" data-id="${esc(t.id)}" data-m="${t.d.slice(0,7)}" title="Choose which month this payment counts towards">${forMonth(t)===t.d.slice(0,7)?'→ '+fmonthLong(addMonthsK(t.d.slice(0,7),1)).slice(0,3):'← '+fmonthLong(t.d.slice(0,7)).slice(0,3)}</button>`:''}${(t.s==='man'||t.s==='tick')?`<button class="btn ghost sm" data-act="deltx" data-m="${t.d.slice(0,7)}" data-id="${esc(t.id)}" aria-label="Remove">✕</button>`:''}</span></div>`};
@@ -167,20 +167,36 @@ function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
   const shown=mode==='att'?rows.filter(attn):rows;
   const showAll=(view.ddAll=view.ddAll||{});
   const ddOpen=(view.ddOpen=view.ddOpen||{}),unfilt=D.chip==='month'&&!(D.q||'').trim()&&!D.pay&&mode==='cat';
-  const catRow=(id,name,L,b)=>{const isAm=t=>t.p==='amex'||t.s==='amex',a=-sum(L,t=>t.a),am=-sum(L.filter(isAm),t=>t.a),cs=-sum(L.filter(t=>t.p==='cash'),t=>t.a),op=!!ddOpen[id],real=id[0]!=='_',left=b-a;
-    return`<div class="sr${op?' open':''}"><button class="sh" data-act="ddopen" data-id="${esc(id)}" aria-expanded="${op}"><span class="car">${op?'▾':'▸'}</span><span class="snm">${esc(name)} <span class="muted small">· ${L.length} payment${L.length===1?'':'s'}</span></span><span class="sbar">${real?budBar(a,b,am,0,cs):''}</span><span class="samt ${b&&a>b?'neg':''}">${GBP(a)}${b?' of '+GBP(b):''}</span><span class="slf ${b&&left<0?'neg':''}">${b?(left>=0?GBP(left)+' left':GBP(-left)+' over'):'no budget'}</span></button>${op?`<div class="sx">${L.map(row).join('')}</div>`:''}</div>`};
+  const catRow=(id,name,L,b,o)=>{o=o||{};const isAm=t=>t.p==='amex'||t.s==='amex',a=-sum(L,t=>t.a),am=-sum(L.filter(isAm),t=>t.a),cs=-sum(L.filter(t=>t.p==='cash'),t=>t.a),op=!!ddOpen[id],bar=o.bar!==undefined?o.bar:id[0]!=='_',left=b-a,over=b?a>b+.005:a>.005&&!o.nobudget;
+    const lab=b?(left>=0?GBP(left)+' left':GBP(-left)+' over'):(over?GBP(a)+' over budget':'no budget');
+    return`<div class="sr${op?' open':''}"><button class="sh" data-act="ddopen" data-id="${esc(id)}" aria-expanded="${op}"><span class="car">${op?'▾':'▸'}</span><span class="snm">${esc(name)} <span class="muted small">· ${L.length} payment${L.length===1?'':'s'}${o.sub?' · '+esc(o.sub):''}</span></span><span class="sbar">${bar?budBar(a,b,am,0,cs):''}</span><span class="samt ${over?'neg':''}">${GBP(a)}${b?' of '+GBP(b):''}</span><span class="slf ${over?'neg':''}">${lab}</span></button>${op?`<div class="sx">${L.map(o.rf||row).join('')}</div>`:''}</div>`};
   let ledger,dayG;
   if(!shown.length)ledger=`<p class="muted">${mode==='att'?'Nothing needs attention.':'Nothing matches.'}</p>`;
   else if(mode==='cat'){
-    const g={};shown.forEach(t=>{const k=!t.c?'_un':allVars().some(v=>v.id===t.c)?t.c:'_oth';(g[k]=g[k]||[]).push(t)});
+    const items=expectedItems(m),planOf={};items.forEach(it=>{const br=bankRowFor(it,m);if(br)planOf[br.id]=it});
+    const g={},bills=[],smRows={},pts=[];
+    shown.forEach(t=>{if(ptOf(t)){if(t.a<0)pts.push(t);return}
+      if(t.s==='tick'){if(t.skip)return;if(t.c==='_skip')bills.push(t);else if(t.c==='v_acash'||t.c==='v_scash')(smRows[t.c]=smRows[t.c]||[]).push(t);return}
+      if(t.c==='_skip'){bills.push(t);return}
+      if(t.c==='v_acash'||t.c==='v_scash'){(smRows[t.c]=smRows[t.c]||[]).push(t);return}
+      if(t.c&&t.c[0]==='_')return;
+      const k=!t.c?'_un':allVars().some(v=>v.id===t.c)?t.c:'_oth';(g[k]=g[k]||[]).push(t)});
     if(unfilt)allVars().forEach(v=>{if((bud[v.id]||0)>0&&!g[v.id])g[v.id]=[]});
-    const tot=L=>-sum(L,t=>t.a),order=Object.keys(g).filter(k=>k[0]!=='_').sort((p,q)=>tot(g[q])-tot(g[p])||(bud[q]||0)-(bud[p]||0)),ids=order.concat(g._un?['_un']:[],g._oth?['_oth']:[]);
-    const nm=k=>k==='_un'?'Needs a category':k==='_oth'?'Money in, bills and transfers':(allVars().find(x=>x.id===k)||{}).name||k;
+    const tot=L=>-sum(L,t=>t.a),order=Object.keys(g).filter(k=>k[0]!=='_').sort((p,q)=>tot(g[q])-tot(g[p])||(bud[q]||0)-(bud[p]||0)),ids=['_bills'].concat(Object.keys(smRows),order,g._un?['_un']:[],g._oth?['_oth']:[]).filter(k=>k!=='_bills'||bills.length);
+    const nm=k=>k==='_un'?'Needs a category':k==='_oth'?'Other payments':(allVars().find(x=>x.id===k)||{}).name||k;
     const allOpen=ids.length&&ids.every(k=>ddOpen[k]);
     const sumSp=order.reduce((p,k)=>p+tot(g[k]),0),sumB=unfilt?order.reduce((p,k)=>p+(bud[k]||0),0):0;
-    ledger=`<div class="srh"><span class="muted small">${ids.length} categories. Tap one to see what is in it.</span><button class="btn ghost sm" data-act="ddopenall" data-v="${allOpen?0:1}" data-ids="${esc(ids.join(','))}">${allOpen?'Collapse all':'Expand all'}</button></div>`
-      +ids.map(k=>catRow(k,nm(k),g[k].sort((x,y)=>x.d<y.d?1:-1),unfilt?(bud[k]||0):0)).join('')
-      +(sumB?`<div class="srt"><b>Total</b><b class="${sumSp>sumB?'neg':''}">${GBP(sumSp)} of ${GBP(sumB)}</b></div>`:'')}
+    const billRow=t=>{const it=planOf[t.id];return`<div class="lr"><i class="pd ${t.p==='amex'||t.s==='amex'?'a':'d'}"></i><div class="lm"><span class="nm">${nm0(t)}</span></div><span class="lc"><span class="catc ${it?'':'neg'}">${it?esc(it.name.replace(/\(.*?\)/g,'').trim())+' · planned '+GBP2(it.plan!=null?it.plan:it.amt):'Not in your plan'}</span></span><span class="la">${t.a>0?'+':'−'}${GBP2(Math.abs(t.a))}</span><span class="lx"></span></div>`};
+    const nm0=t=>esc(cleanD(t.t||'(no note)').replace(/^(PAID|RECEIVED): /,'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,60));
+    const planned=sum(items.filter(i=>i.kind==='bill'||i.kind==='debt'||i.kind==='sav'),i=>i.plan!=null?i.plan:i.amt);
+    const smBlock=Object.keys(smRows).map(cid=>{const x=(P.transfers||[]).find(z=>z.catId===cid),L=unfilt?allowanceRows(m,cid).concat(smRows[cid].filter(t=>t.s==='tick')):smRows[cid];return catRow('sm_'+cid,x?x.name:(cid==='v_acash'?"Annie's spending money":"Sander's spending money"),L.sort((p,q)=>p.d<q.d?1:-1),unfilt&&x?x.amount:0,{bar:true,nobudget:!x})}).join('');
+    ledger=`<div class="srh"><span class="muted small">${ids.length} lines. Tap one to see what is in it.</span><button class="btn ghost sm" data-act="ddopenall" data-v="${allOpen?0:1}" data-ids="${esc(ids.map(k=>k==='v_acash'||k==='v_scash'?'sm_'+k:k).join(','))}">${allOpen?'Collapse all':'Expand all'}</button></div>`
+      +(bills.length?catRow('_bills','Bills and debts',bills.sort((p,q)=>p.d<q.d?1:-1),unfilt?planned:0,{bar:true,rf:billRow,nobudget:!unfilt}):'')
+      +smBlock
+      +order.map(k=>{const v=P.vars.find(z=>z.id===k),pot=v&&inPot(v.pot,m)?(m===v.pot.from?'shared with '+fmonthLong(v.pot.to).split(' ')[0]:'what is left of the shared pot'):'';return catRow(k,nm(k),g[k].sort((x,y)=>x.d<y.d?1:-1),unfilt?(bud[k]||0):0,{sub:pot})}).join('')
+      +(g._un?catRow('_un','Needs a category',g._un,0,{bar:false,nobudget:true}):'')+(g._oth?catRow('_oth','Other payments',g._oth.sort((x,y)=>x.d<y.d?1:-1),0,{bar:false,nobudget:true}):'')
+      +(sumB?`<div class="srt"><b>Total</b><b class="${sumSp>sumB?'neg':''}">${GBP(sumSp)} of ${GBP(sumB)}</b></div>`:'')
+      +(pts.length?`<div class="ptbox"><b>Passed through, nets to £0</b>${pts.map(o=>{const i=ptOf(o);return`<div class="ptr"><span class="muted small">${fdate(parseISO(o.d))}</span><span>${esc(rvName?rvName(o):o.t)} <span class="muted small">out</span></span><b>−${GBP2(Math.abs(o.a))}</b></div><div class="ptr"><span class="muted small">${fdate(parseISO(i.d))}</span><span>${esc(rvName?rvName(i):i.t)} <span class="muted small">in</span></span><b class="pos">+${GBP2(i.a)}</b></div><div class="small muted">The same amount went out and came back within five days: left out of budgets, income and spending money. <button class="nbtn" data-act="nopt" data-id="${esc(o.id)}" data-m="${o.d.slice(0,7)}">Not a pass-through?</button></div>`}).join('')}</div>`:'')}
   else ledger=Object.keys(dayG=(()=>{const o={};shown.forEach(t=>(o[t.d]=o[t.d]||[]).push(t));return o})()).sort().reverse().map(dt=>{const L=dayG[dt],sp=-sum(L.filter(t=>t.c&&isSpendCat(t.c)),t=>t.a);return`<div class="dh"><span>${fdate(parseISO(dt))}</span><span>${sp>0?GBP2(sp):''}</span></div>${L.map(row).join('')}`}).join('');
   const sumAmx=sum(Object.values(amx),x=>x),sumCsh=sum(Object.values(csh),c=>c||0),left=totB-totS;
   const tile=(l,b,sm,cls)=>`<div class="tile2"><small>${l}</small><b class="${cls||''}">${b}</b><span>${sm}</span></div>`;
