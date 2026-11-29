@@ -171,7 +171,7 @@ function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
     const lab=b?(left>=0?GBP(left)+' left':GBP(-left)+' over'):(over?GBP(a)+' over budget':'no budget');
     return`<div class="sr${op?' open':''}"><button class="sh" data-act="ddopen" data-id="${esc(id)}" aria-expanded="${op}"><span class="car">${op?'▾':'▸'}</span><span class="snm">${esc(name)} <span class="muted small">· ${L.length} payment${L.length===1?'':'s'}${o.sub?' · '+esc(o.sub):''}</span></span><span class="sbar">${bar?budBar(a,b,am,0,cs):''}</span><span class="samt ${over?'neg':''}">${GBP(a)}${b?' of '+GBP(b):''}</span><span class="slf ${over?'neg':''}">${lab}</span></button>${op?`<div class="sx">${L.map(o.rf||row).join('')}</div>`:''}</div>`};
   let ledger,dayG;
-  if(!shown.length)ledger=`<p class="muted">${mode==='att'?'Nothing needs attention.':'Nothing matches.'}</p>`;
+  if(!shown.length&&!(mode==='cat'&&unfilt))ledger=`<p class="muted">${mode==='att'?'Nothing needs attention.':'Nothing matches.'}</p>`;
   else if(mode==='cat'){
     const items=expectedItems(m),planOf={};items.forEach(it=>{const br=bankRowFor(it,m);if(br)planOf[br.id]=it});
     const g={},bills=[],smRows={},pts=[];
@@ -184,15 +184,18 @@ function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
     if(unfilt)allVars().forEach(v=>{if((bud[v.id]||0)>0&&!g[v.id])g[v.id]=[]});
     const tot=L=>-sum(L,t=>t.a),order=Object.keys(g).filter(k=>k[0]!=='_').sort((p,q)=>tot(g[q])-tot(g[p])||(bud[q]||0)-(bud[p]||0)),ids=['_bills'].concat(Object.keys(smRows),order,g._un?['_un']:[],g._oth?['_oth']:[]).filter(k=>k!=='_bills'||bills.length);
     const nm=k=>k==='_un'?'Needs a category':k==='_oth'?'Other payments':(allVars().find(x=>x.id===k)||{}).name||k;
+    const amxL=unfilt?amexStatementList().filter(s=>ym(parseISO(s.due))===m&&(s.rows.length||s.total>0.005)):[];
+    const amxBlock=amxL.map(s=>{const id='amx_'+s.close,op=!!ddOpen[id],L=s.rows.slice().sort((a,b)=>a.d<b.d?1:-1),paid=s.state==='paid',S=fc(),upto=S.days.filter(x=>x.t<=parseISO(s.due)),low=upto.length?Math.min(...upto.map(x=>x.bank)):0;
+      return`<div class="sr amxrow${op?' open':''}"><button class="sh" data-act="ddopen" data-id="${id}" aria-expanded="${op}"><span class="car">${op?'▾':'▸'}</span><span class="snm">Amex statement, ${fdate(parseISO(s.from))} to ${fdate(parseISO(s.close))} <span class="muted small">· ${L.length} purchase${L.length===1?'':'s'}</span></span><span class="sbar">${paid?'<span class="pill good">✓ paid</span>':low>=0?'<span class="pill good">bank covers it</span>':`<span class="pill bad">bank short by ${GBP(-low)}</span>`}</span><span class="samt">${GBP2(s.total)}</span><span class="slf">${paid?(s.paidBy==='bank'?'paid from the bank':s.paidBy==='marked'?'marked paid':'due date passed'):'due '+fdate(parseISO(s.due)).replace(/ \d{2}$/,'')}</span></button>${op?`<div class="sx">${L.map(row).join('')}</div>`:''}</div>`}).join('');
     const allOpen=ids.length&&ids.every(k=>ddOpen[k]);
     const sumSp=order.reduce((p,k)=>p+tot(g[k]),0),sumB=unfilt?order.reduce((p,k)=>p+(bud[k]||0),0):0;
     const billRow=t=>{const it=planOf[t.id];return`<div class="lr"><i class="pd ${t.p==='amex'||t.s==='amex'?'a':'d'}"></i><div class="lm"><span class="nm">${nm0(t)}</span></div><span class="lc"><span class="catc ${it?'':'neg'}">${it?esc(it.name.replace(/\(.*?\)/g,'').trim())+' · planned '+GBP2(it.plan!=null?it.plan:it.amt):'Not in your plan'}</span></span><span class="la">${t.a>0?'+':'−'}${GBP2(Math.abs(t.a))}</span><span class="lx"></span></div>`};
     const nm0=t=>esc(cleanD(t.t||'(no note)').replace(/^(PAID|RECEIVED): /,'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,60));
     const planned=sum(items.filter(i=>i.kind==='bill'||i.kind==='debt'||i.kind==='sav'),i=>i.plan!=null?i.plan:i.amt);
     const smBlock=Object.keys(smRows).map(cid=>{const x=(P.transfers||[]).find(z=>z.catId===cid),L=unfilt?allowanceRows(m,cid).concat(smRows[cid].filter(t=>t.s==='tick')):smRows[cid];return catRow('sm_'+cid,x?x.name:(cid==='v_acash'?"Annie's spending money":"Sander's spending money"),L.sort((p,q)=>p.d<q.d?1:-1),unfilt&&x?x.amount:0,{bar:true,nobudget:!x})}).join('');
-    ledger=`<div class="srh"><span class="muted small">${ids.length} lines. Tap one to see what is in it.</span><button class="btn ghost sm" data-act="ddopenall" data-v="${allOpen?0:1}" data-ids="${esc(ids.map(k=>k==='v_acash'||k==='v_scash'?'sm_'+k:k).join(','))}">${allOpen?'Collapse all':'Expand all'}</button></div>`
+    ledger=`<div class="srh"><span class="muted small">${ids.length} lines. Tap one to see what is in it.</span><button class="btn ghost sm" data-act="ddopenall" data-v="${allOpen?0:1}" data-ids="${esc(ids.map(k=>k==='v_acash'||k==='v_scash'?'sm_'+k:k).concat(amxL.map(s=>'amx_'+s.close)).join(','))}">${allOpen?'Collapse all':'Expand all'}</button></div>`
       +(bills.length?catRow('_bills','Bills and debts',bills.sort((p,q)=>p.d<q.d?1:-1),unfilt?planned:0,{bar:true,rf:billRow,nobudget:!unfilt}):'')
-      +smBlock
+      +smBlock+amxBlock
       +order.map(k=>{const v=P.vars.find(z=>z.id===k),pot=v&&inPot(v.pot,m)?(m===v.pot.from?'shared with '+fmonthLong(v.pot.to).split(' ')[0]:'what is left of the shared pot'):'';return catRow(k,nm(k),g[k].sort((x,y)=>x.d<y.d?1:-1),unfilt?(bud[k]||0):0,{sub:pot})}).join('')
       +(g._un?catRow('_un','Needs a category',g._un,0,{bar:false,nobudget:true}):'')+(g._oth?catRow('_oth','Other payments',g._oth.sort((x,y)=>x.d<y.d?1:-1),0,{bar:false,nobudget:true}):'')
       +(sumB?`<div class="srt"><b>Total</b><b class="${sumSp>sumB?'neg':''}">${GBP(sumSp)} of ${GBP(sumB)}</b></div>`:'')
