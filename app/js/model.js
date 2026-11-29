@@ -170,7 +170,7 @@ function forMonth(t){const own=t.d.slice(0,7);if(t.fm)return t.fm;if(t.s!=='nw'|
   const y=+t.d.slice(0,4),mo=+t.d.slice(5,7)-1;if(+t.d.slice(8)<dim(y,mo)-n+1)return own;
   const ok=(o.inc&&t.c==='_inc'&&t.a>0)||(o.spend&&(t.c==='v_acash'||t.c==='v_scash')&&t.a<0)||(o.bills&&t.c==='_skip'&&t.a<0);return ok?addMonthsK(own,1):own}
 const eomZone=t=>{if(t.s!=='nw'||t.p!=='bank')return false;const n=+EOM().days||0,y=+t.d.slice(0,4),mo=+t.d.slice(5,7)-1;return n>0&&+t.d.slice(8)>=dim(y,mo)-n+1};
-function monthRows(m){const pm=addMonthsK(m,-1);return[...(TX[m]||[]),...(TX[pm]||[])].filter(t=>t.s!=='tick'&&forMonth(t)===m&&!ptOf(t))}
+function monthRows(m){const pm=addMonthsK(m,-1);return[...(TX[m]||[]),...(TX[pm]||[])].filter(t=>t.s!=='tick'&&forMonth(t)===m&&!ptOf(t)&&!amexPaidRow(t))}
 /* a pot: one budget shared over several months (Christmas). The first month gets the whole amount, later months what is left of it. */
 const potOf=(P,id)=>{const v=((P&&P.vars)||[]).find(x=>x.id===id);return v&&v.pot||null};
 const inPot=(pt,k)=>!!pt&&k>=pt.from&&k<=pt.to;

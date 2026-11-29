@@ -3,13 +3,22 @@ const monthTx=k=>TX[k]||[];
 const spentIn=(k,catId)=>-sum(monthTx(k).filter(t=>t.c===catId),t=>t.a);   // spend is stored negative
 /* Amex statements: closed ones due on a date, and the open one still building. Joint cardholder only. */
 const amexRows=()=>Object.values(TX).flat().filter(t=>t.p==='amex'&&t.who!=='S'&&(t.a<0||(t.c&&isSpendCat(t.c))));
-function amexStatementList(asOfISO){
+function amexStmtsRaw(asOfISO){
   const A=curPlan().amex,today=asOfISO||STATE.asOf||todayISO(),ty=+today.slice(0,4),tm=+today.slice(5,7)-1,rows=amexRows(),ov=STATE.amexStmt||{};
   const closes=[];for(let i=-4;i<=1;i++){const y=ty+Math.floor((tm+i)/12),m=((tm+i)%12+12)%12,d=Math.min(A.closeDay||5,dim(y,m));closes.push(`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`)}
   const out=[];closes.forEach((close,i)=>{if(i===0)return;const from=addDays(closes[i-1],1),mine=rows.filter(t=>t.d>=from&&t.d<=close),sum_=-sum(mine,t=>t.a),o=ov[close],has=o&&o.total!=null&&o.total!=='';
     const due=addDays(close,A.dueDays||25),closed=close<=today;
     out.push({close,from,due,rows:mine.sort((a,b)=>a.d<b.d?-1:1),calc:sum_,total:has?+o.total:Math.max(0,sum_),src:has?(o.src||'typed'):closed?'estimated':'open',state:!closed?'open':due<=today?'paid':'due'})});
   return out}
+/* a closed statement counts as paid once you mark it, or once a payment of exactly its total leaves the bank in the payment window (from the joint account, or a transfer to yourself to pay it) */
+let AXM=null;
+function amexPayMap(){if(AXM)return AXM;AXM=new Map();const L=amexStmtsRaw(),rows=[];
+  Object.keys(TX).forEach(k=>(TX[k]||[]).forEach(t=>{if(t.s==='nw'&&t.p==='bank'&&t.a<0&&!t.noax&&['_amexpay','v_scash','v_acash','v_other',''].includes(t.c||''))rows.push(t)}));
+  L.forEach(s=>{if(!(s.total>0.005)||s.state==='open')return;const hit=rows.find(t=>!AXM.has(t.id)&&Math.abs(-t.a-s.total)<0.006&&t.d>=s.close&&t.d<=addDays(s.due,5));if(hit)AXM.set(hit.id,s.close)});return AXM}
+function amexStatementList(asOfISO){const L=amexStmtsRaw(asOfISO),by=new Set([...amexPayMap().values()]),ov=STATE.amexStmt||{};
+  return L.map(s=>{const marked=!!(ov[s.close]&&ov[s.close].paid),viaBank=by.has(s.close);return(s.state!=='open'&&(marked||viaBank))?{...s,state:'paid',paidBy:marked?'marked':'bank'}:s})}
+const amexPaidRow=t=>!!(t&&t.id&&amexPayMap().has(t.id));
+function toggleAmexPaid(close){const o=(STATE.amexStmt=STATE.amexStmt||{})[close]=(STATE.amexStmt[close]||{});o.paid=!o.paid;audit(o.paid?'Amex statement marked paid':'Amex statement marked unpaid',fdate(parseISO(close))+' statement');invalidate();persistAll();render()}
 const amexOwedNow=()=>sum(amexStatementList().filter(s=>s.state!=='paid'),s=>s.total);
 function buildGoals(P,st){
   return[...(P.tax||[]).map(t=>({id:t.id,name:t.name,kind:'tax',target:(t.last||0)*((t.adj??100)/100),saved:(st.taxSaved||{})[t.id]||0,date:t.date,monthly:0,spend:true,amex:false,pri:0})),

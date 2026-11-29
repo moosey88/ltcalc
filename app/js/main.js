@@ -63,6 +63,7 @@ document.addEventListener('click',e=>{
   else if(a==='ddmode'){(view.dd=view.dd||{chip:'month'}).mode=d.id;render()}
   else if(a==='fm'){const t=(TX[d.m]||[]).find(x=>x.id===d.id);if(t){const own=t.d.slice(0,7),to=forMonth(t)===own?addMonthsK(own,1):own;audit('Counts towards another month',`${GBP2(Math.abs(t.a))} "${(t.t||'').slice(0,40)}" (${t.d}) now counts towards ${fmonthLong(to)}`);t.fm=to;saveTx(d.m);invalidate();persistAll();render()}}
   else if(a==='nopt'){const t=(TX[d.m]||[]).find(x=>x.id===d.id),p=ptOf(t);if(t){t.nopt=1;saveTx(d.m);if(p){p.nopt=1;saveTx(p.d.slice(0,7))}audit('Not a pass-through',`${GBP2(Math.abs(t.a))} on ${t.d}`);invalidate();persistAll();render()}}
+  else if(a==='amexpaid'){toggleAmexPaid(d.close)}
   else if(a==='ddopen'){const A=view.ddOpen=view.ddOpen||{};A[d.id]=!A[d.id];render()}
   else if(a==='ddopenall'){const A=view.ddOpen=view.ddOpen||{};(d.ids||'').split(',').filter(Boolean).forEach(k=>A[k]=d.v==='1');render()}
   else if(a==='ddall'){const A=view.ddAll=view.ddAll||{};A[d.id]=!A[d.id];render()}
@@ -127,6 +128,7 @@ document.addEventListener('change',async e=>{
   if(d.pw!==undefined){const t=(TX[d.m]||[]).find(x=>x.id===d.pw);if(t&&el.value!==t.p){audit('Paid with changed',`${GBP2(Math.abs(t.a))} "${(t.t||'').slice(0,40)}" (${t.d}): ${t.p} to ${el.value}`);t.p=el.value;saveTx(d.m);invalidate();persistAll();toast('Changed');render()}return}
   if(el.id==='fCompare'){view.compare=el.value;render();return}
   if(el.id==='fCat'){view.cat=el.value;render();return}
+  if(d.act==='amexpaid'){toggleAmexPaid(d.close);return}
   if(d.act==='tick'){toggleTick(d.kind,d.id,d.m);return}
   if(d.act==='flagexcl'){const s=new Set(STATE.flagExcl||[]);el.checked?s.add(d.v):s.delete(d.v);STATE.flagExcl=[...s];persistAll();return}
   if(el.id==='impFile'&&el.files[0]){const msg=$('#impMsg');msg.textContent='Reading…';const out=[];try{for(const f of el.files){if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){try{out.push(await importPdfFile(f))}catch(err){out.push(f.name+': '+err.message)}}else out.push(importText(await f.text(),$('#impSrc').value))}toast('Imported');render();const m2=$('#impMsg');if(m2)m2.innerHTML=out.map(esc).join('<br>')}catch(err){msg.textContent='Could not read that file: '+err.message}}
