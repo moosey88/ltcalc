@@ -280,7 +280,7 @@ const num=s=>{const v=parseFloat(String(s).replace(/[£,\s]/g,''));return isNaN(
 const dayGap=(a,b)=>Math.abs(parseISO(a)-parseISO(b))/DAY;
 /* Amex has two cardholders. Only the joint cardholder's spending counts towards the household. */
 const amexJointName=()=>String(STATE.amexJoint||'Annalisa').trim();
-const amexIsJoint=name=>{const j=amexJointName().toUpperCase();return !!j&&String(name).toUpperCase().includes(j)};
+const amexIsJoint=name=>{const L=s=>String(s).toUpperCase().replace(/[^A-Z ]/g,'').replace(/\s+/g,' ').trim(),n=L(name),j=L(amexJointName());return(!!j&&n.includes(j))||/\bA OROURKE\b|\bANNALISA\b|\bMRS A\b/.test(n)};
 function importText(text,src){
   const rows=parseCSV(text);if(rows.length<2)return'That file has no rows.';
   const H=rows[0].map(h=>h.trim().toLowerCase()),iD=H.findIndex(h=>h.includes('date')),iDesc=H.findIndex(h=>h==='description'||h.includes('descr')),iV=H.findIndex(h=>h==='value'||h==='amount'),iB=H.findIndex(h=>h==='balance'),iW=H.findIndex(h=>h==='cardmember');
