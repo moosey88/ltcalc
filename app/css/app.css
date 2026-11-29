@@ -246,3 +246,4 @@ select{max-width:100%}
 
 tr.mer td{padding:14px 6px 4px!important;font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
 .tickcell{width:76px;white-space:nowrap}.tickcell input{margin-left:18px}
+.pwsel{font-size:12px;padding:2px 6px;border-radius:999px;margin-left:6px;border:1px solid var(--line);background:var(--surface2)}
