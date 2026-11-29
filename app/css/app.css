@@ -230,7 +230,7 @@ body:has(.draftbar){padding-bottom:110px}
 .dd{display:block}.dd .rail{position:static;margin-top:12px}.dd .rail .panel{padding:16px 20px}.dd>.panel{padding:16px 20px}
 .tile2 b.pp{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:17px;margin-top:6px}.tile2 b.pp span{color:inherit;font-size:inherit}.tile2 b.pp .pd{margin:0 4px 0 0}
 /* pills never run past their card: they wrap instead */
-.pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.pill{max-width:100%}.kpi .pill,.tile2 .pill{white-space:normal;overflow-wrap:anywhere}td .pill,.row .pill{white-space:nowrap}
 .kpi small .pill{display:inline-block;line-height:1.3;box-sizing:border-box;text-align:left}
 select{max-width:100%}
 /* Day to day: one line per category, opens to show its payments */
@@ -243,3 +243,6 @@ select{max-width:100%}
 .fl2{display:inline-block;font-size:12px;font-weight:700;color:var(--bank);background:var(--bank-bg);border-radius:999px;padding:1px 9px}
 .lx .btn{white-space:nowrap}
 .ptbox{background:var(--bank-bg);border:1px dashed var(--bank);border-radius:12px;padding:10px 14px;margin-top:12px}.ptr{display:grid;grid-template-columns:90px 1fr 100px;gap:10px;padding:3px 0}
+
+tr.mer td{padding:14px 6px 4px!important;font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.tickcell{width:76px;white-space:nowrap}.tickcell input{margin-left:18px}
