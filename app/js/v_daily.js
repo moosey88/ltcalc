@@ -110,7 +110,7 @@ function vDaily(){
   </div>`}
 
 const collapsePanel=(key,title,inner,sub)=>`<div class="panel c12"><div class="row" style="justify-content:space-between"><h2>${esc(title)} <span class="muted small">${esc(sub||'')}</span></h2><button class="btn ghost sm" data-act="toggle" data-v="${key}">${view.open[key]?'Hide':'Show'}</button></div>${view.open[key]?inner:''}</div>`;
-const catLabel=t=>t.c==='_inc'?'Money in':t.c==='_skip'?'Bill or transfer':t.c==='_amexpay'?'Amex payment':t.c==='_cashout'?'Cash':t.c==='v_acash'?"Annie's spending money":t.c==='v_scash'?"Sander's spending money":t.c?((allVars().find(v=>v.id===t.c)||{}).name||'Other'):'Unsorted';
+const catLabel=t=>t.c==='_inc'?'Money in':t.c==='_skip'?(t.s==='amex'&&t.who==='S'&&t.how==='known'?"Sander's own Amex, not joint":'Bill or transfer'):t.c==='_amexpay'?'Amex payment':t.c==='_cashout'?'Cash':t.c==='v_acash'?"Annie's spending money":t.c==='v_scash'?"Sander's spending money":t.c?((allVars().find(v=>v.id===t.c)||{}).name||'Other'):'Unsorted';
 /* how much of each category this month was on the joint Amex (it leaves the bank later) */
 function catAmexFor(k){const o={};(monthRecords(k).rows||[]).forEach(t=>{if(t.p==='amex'&&t.who!=='S'&&t.c&&isSpendCat(t.c))o[t.c]=(o[t.c]||0)-t.a});return o}
 /* a budget bar in two colours: bank card (already left the bank) and Amex (leaves on the due date) */
@@ -157,7 +157,7 @@ function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
   const nm=t=>esc(cleanD(t.t||'(no note)').replace(/^(PAID|RECEIVED): /,'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,60));
   const attn=t=>t.s!=='tick'&&((!t.c&&t.a<0)||t.rv==='p'||((xrefInfo(t,XC)||{}).k==='bad'));
   const row=t=>{const nt=rowNote(t),ed=view.ne===t.id,am=t.p==='amex'||t.s==='amex',x=xrefInfo(t,XC),pd=t.p==='cash'?'k':am?'a':'d',inc=t.a>0;
-    const edit=src!=='sheet'&&t.id&&t.s!=='tick'&&(!t.c||allVars().some(v=>v.id===t.c));
+    const edit=src!=='sheet'&&t.id&&t.s!=='tick'&&(!t.c||allVars().some(v=>v.id===t.c)||(t.c==='_skip'&&t.s==='amex'&&t.who==='S'&&t.how==='known'));
     const cat=edit?`<select class="rcat ${t.c?'':'un'}" data-rc="${esc(t.id)}" data-m="${t.d.slice(0,7)}" aria-label="Category" title="Change the category of this one transaction. The merchant rule is not changed.">${t.c?'':'<option value="">Needs a category</option>'}${catOptions(t.c||'',t.sc)}</select>`:`<span class="catc ${inc?'in':''}">${esc(catLabel(t))}</span>`;
     return`<div class="lr"><i class="pd ${pd}" title="${pd==='k'?'Cash':pd==='a'?'Amex':'Debit'}"></i><div class="lm"><span class="nm">${nm(t)}</span>${t.a>0&&t.c&&isSpendCat(t.c)?' <span class="pill good">refund</span>':''}${t.s==='tick'?' <span class="pill good">ticked</span>':''}${t.rv==='p'?' <span class="fl" title="Waiting for your approval">check</span>':''}${forMonth(t)!==t.d.slice(0,7)?` <span class="fl2">counts towards ${fmonthLong(forMonth(t)).split(' ')[0]}</span>`:''}${ptOf(t)?' <span class="fl2" title="The same amount went the other way within five days, so the two cancel">passed through</span>':''}${amexPaidRow(t)?' <span class="fl2" title="This payment settles the Amex statement, so it is not spending">Amex payment</span>':''}${x&&(x.k==='bad'||x.k==='wt'&&t.a<0)?` <span class="xr ${x.k}" title="${x.k==='bad'?'Does not match the statement':'Waiting for the next statement upload'}">${esc(x.txt)}</span>${x.fix?` <button class="btn ghost sm" data-act="xreffix" data-id="${esc(x.fix.id)}" data-m="${x.fix.m}" data-to="${x.fix.to}">${esc(x.fix.label)}</button>`:''}`:''}
      ${am?`<div class="small muted">${esc(amexDueText(t))}</div>`:''}
@@ -174,10 +174,10 @@ function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
   if(!shown.length&&!(mode==='cat'&&unfilt))ledger=`<p class="muted">${mode==='att'?'Nothing needs attention.':'Nothing matches.'}</p>`;
   else if(mode==='cat'){
     const items=expectedItems(m),planOf={};items.forEach(it=>{const br=bankRowFor(it,m);if(br)planOf[br.id]=it});
-    const g={},bills=[],smRows={},pts=[];
+    const g={},bills=[],smRows={},pts=[],own0=t=>t.s==='amex'&&t.who==='S'&&t.how==='known';
     shown.forEach(t=>{if(amexPaidRow(t))return;if(ptOf(t)){if(t.a<0)pts.push(t);return}
       if(t.s==='tick'){if(t.skip)return;if(t.c==='_skip')bills.push(t);else if(t.c==='v_acash'||t.c==='v_scash')(smRows[t.c]=smRows[t.c]||[]).push(t);return}
-      if(t.c==='_skip'){bills.push(t);return}
+      if(t.c==='_skip'){if(own0(t))return;bills.push(t);return}
       if(t.c==='v_acash'||t.c==='v_scash'){(smRows[t.c]=smRows[t.c]||[]).push(t);return}
       if(t.c&&t.c[0]==='_')return;
       const k=!t.c?'_un':allVars().some(v=>v.id===t.c)?t.c:'_oth';(g[k]=g[k]||[]).push(t)});
@@ -189,7 +189,7 @@ function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
       return`<div class="sr amxrow${op?' open':''}"><button class="sh" data-act="ddopen" data-id="${id}" aria-expanded="${op}"><span class="car">${op?'▾':'▸'}</span><span class="snm">Amex statement, ${fdate(parseISO(s.from))} to ${fdate(parseISO(s.close))} <span class="muted small">· ${L.length} purchase${L.length===1?'':'s'}</span></span><span class="sbar">${paid?'<span class="pill good">✓ paid</span>':low>=0?'<span class="pill good">bank covers it</span>':`<span class="pill bad">bank short by ${GBP(-low)}</span>`}</span><span class="samt">${GBP2(s.total)}</span><span class="slf">${paid?(s.paidBy==='bank'?'paid from the bank':s.paidBy==='marked'?'marked paid':'due date passed'):'due '+fdate(parseISO(s.due)).replace(/ \d{2}$/,'')}</span></button>${op?`<div class="sx">${L.map(row).join('')}</div>`:''}</div>`}).join('');
     const allOpen=ids.length&&ids.every(k=>ddOpen[k]);
     const sumSp=order.reduce((p,k)=>p+tot(g[k]),0),sumB=unfilt?order.reduce((p,k)=>p+(bud[k]||0),0):0;
-    const billRow=t=>{const it=planOf[t.id];return`<div class="lr"><i class="pd ${t.p==='amex'||t.s==='amex'?'a':'d'}"></i><div class="lm"><span class="nm">${nm0(t)}</span></div><span class="lc"><span class="catc ${it?'':'neg'}">${it?esc(it.name.replace(/\(.*?\)/g,'').trim())+' · planned '+GBP2(it.plan!=null?it.plan:it.amt):'Not in your plan'}</span></span><span class="la">${t.a>0?'+':'−'}${GBP2(Math.abs(t.a))}</span><span class="lx"></span></div>`};
+    const billRow=t=>{const it=planOf[t.id];return`<div class="lr"><i class="pd ${t.p==='amex'||t.s==='amex'?'a':'d'}"></i><div class="lm"><span class="nm">${nm0(t)}</span></div><span class="lc">${it||src==='sheet'||!t.id||t.s==='tick'?`<span class="catc ${it?'':'neg'}">${it?esc(it.name.replace(/\(.*?\)/g,'').trim())+' · planned '+GBP2(it.plan!=null?it.plan:it.amt):'Not in your plan'}</span>`:`<select class="rcat" data-rc="${esc(t.id)}" data-m="${t.d.slice(0,7)}" aria-label="Category" title="Not in your plan. Pick a category if this is not a bill."><option value="_skip" selected>Not in your plan</option>${catOptions('',t.sc)}</select>`}</span><span class="la">${t.a>0?'+':'−'}${GBP2(Math.abs(t.a))}</span><span class="lx"></span></div>`};
     const nm0=t=>esc(cleanD(t.t||'(no note)').replace(/^(PAID|RECEIVED): /,'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,60));
     const planned=sum(items.filter(i=>i.kind==='bill'||i.kind==='debt'||i.kind==='sav'),i=>i.plan!=null?i.plan:i.amt);
     const smBlock=Object.keys(smRows).map(cid=>{const x=(P.transfers||[]).find(z=>z.catId===cid),L=unfilt?allowanceRows(m,cid).concat(smRows[cid].filter(t=>t.s==='tick')):smRows[cid];return catRow('sm_'+cid,x?x.name:(cid==='v_acash'?"Annie's spending money":"Sander's spending money"),L.sort((p,q)=>p.d<q.d?1:-1),unfilt&&x?x.amount:0,{bar:true,nobudget:!x})}).join('');
