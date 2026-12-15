@@ -11,7 +11,7 @@ document.addEventListener('focusout',()=>setTimeout(maybeRender,0));
 function updateDraftBar(){const h=$('#draftHost');if(!h)return;const now=draftBarInner(),had=!!h.firstElementChild;if(!!now===had)return;h.innerHTML=now}
 const TABS=[['today','Today',vToday,'Every day'],['forecast','Forecast',vForecast,'Every day'],['daily','Day to day',vDaily,'Every day'],['cash','Cash and bank',vCash,'Every day'],
  ['where','Where it goes',vWhere,'Understand'],['patterns','Patterns',vPatterns,'Understand'],['pva','Plan vs actual',vPva,'Understand'],['whatif','What if',vWhatIf,'Understand'],['networth','Net worth',vNetworth,'Understand'],['retire','Retirement',vRetire,'Understand'],
- ['budgets','Budgets',vBudgets,'Commitments'],['debts','Debts',vDebts,'Commitments'],['goals','Goals and holidays',vGoals,'Commitments'],['tax','Tax',vTax,'Commitments'],['amex','Amex',vAmex,'Commitments'],
+ ['budgets','Budgets',vBudgets,'Commitments'],['debts','Debts',vDebts,'Commitments'],['goals','Goals and holidays',vGoals,'Commitments'],['xmas','Christmas',vXmas,'Commitments'],['tax','Tax',vTax,'Commitments'],['amex','Amex',vAmex,'Commitments'],
  ['improve','Improvements',vImprove,'Help and settings'],['guide','Guide',vGuide,'Help and settings'],['settings','Settings',vSettings,'Help and settings']];
 function render(){
   const groups=[...new Set(TABS.map(t=>t[3]))];
@@ -38,6 +38,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act],[data-tab],[data-go],[data-reset]');if(!b)return;
   if(b.dataset.tab){go(b.dataset.tab);return}
   if(b.dataset.go){go(b.dataset.go);return}
+  if(typeof xmasAct==='function'&&xmasAct(b.dataset.act,b.dataset))return;
   const a=b.dataset.act,d=b.dataset;
   if(b.tagName==='INPUT'&&b.type==='checkbox')return;
   if(a==='win'){view.win=+d.w;render()}
@@ -117,6 +118,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target,d=el.dataset;
   if(d.fx)return;
+  if((d.xe!==undefined||d.xal!==undefined)&&typeof xmasChange==='function'){xmasChange(el,d);return}
   if(el.id==='e_pay'){el.dataset.touched='1';return}
   if(el.id==='e_note'){try{const p=(STATE.payMem||{})[merchKey(el.value.trim())];const s=document.getElementById('e_pay');if(p&&s&&!s.dataset.touched)s.value=p}catch(e){}return}
   if(d.pcat){const t=(TX[d.m]||[]).find(x=>x.id===d.pcat);if(t){const c=el.value.split(':')[0],sc=el.value.split(':')[1];audit('Re-categorised in patterns',`${GBP2(Math.abs(t.a))} "${(t.t||'').slice(0,40)}" to ${c==='_skip'?'Bill, debt or transfer':(catName({vars:allVars()},c)||c)}`);t.c=c;t.sc=sc||undefined;t.how='typed';t.why='You chose this category';delete t.rv;saveTx(d.m);invalidate();toast('Category changed');render()}return}
