@@ -151,7 +151,7 @@ function xrefFix(id,m,to){
 function ledgerBlock(m,rec,rowsV,bud,by,unc,totB,totS,src,isNow,dom,n,P){
   const D=view.dd=view.dd||{chip:'month'},[from,to]=ddRange(m),q=(D.q||'').trim().toLowerCase(),XC=xrefCtx();
   let base=(D.chip==='month'?rec.rows:Object.values(TX).flat()).filter(t=>!t.skip);
-  const rows=base.filter(t=>t.d>=from&&t.d<=to&&(!D.cat||(D.cat==='_unsorted'?!t.c:t.c===D.cat))&&(!D.pay||(D.pay==='amex')===(t.p==='amex'||t.s==='amex'))&&(!D.chk||((xrefInfo(t,XC)||{}).k===D.chk))&&(!q||((t.t||'')+' '+rowNote(t)+' '+rvLabel(t)).toLowerCase().includes(q))).sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:0);
+  const rows=base.filter(t=>!(t.s==='amex'&&t.who==='S'&&t.how==='known')&&t.d>=from&&t.d<=to&&(!D.cat||(D.cat==='_unsorted'?!t.c:t.c===D.cat))&&(!D.pay||(D.pay==='amex')===(t.p==='amex'||t.s==='amex'))&&(!D.chk||((xrefInfo(t,XC)||{}).k===D.chk))&&(!q||((t.t||'')+' '+rowNote(t)+' '+rvLabel(t)).toLowerCase().includes(q))).sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:0);
   const days={};rows.forEach(t=>(days[t.d]=days[t.d]||[]).push(t));
   const pend=expectedItems(m).filter(it=>!tickRow(m,it.id)&&!bankRowFor(it,m)),dueNow=pend.filter(it=>it.day<=(isNow?dom:99)),amx=catAmexFor(m),csh=catCashFor(m);
   const nm=t=>esc(cleanD(t.t||'(no note)').replace(/^(PAID|RECEIVED): /,'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()).slice(0,60));
@@ -315,7 +315,8 @@ function importRows(parsed,src){
   let added=0,skipped=0,merged=0,asked=0;const pay=src==='amex'?'amex':'bank';
   const have=new Set(Object.values(TX).flat().filter(t=>t.s===src).map(t=>t.id));
   parsed.forEach(x=>{if(have.has(x.id)||x.dupe){skipped++;return}
-    const k=x.d.slice(0,7),arr=TX[k]=TX[k]||[];const own=x.who==='S'&&x.a<0&&!/PAYMENT RECEIVED/i.test(x.t),cf=own?{c:'_skip',how:'known',why:'Other cardholder, personal'}:classifyWhy(x.t,x.a);let c=cf.c;
+    if(src==='amex'&&x.who==='S'&&!/PAYMENT RECEIVED/i.test(x.t))return;
+    const k=x.d.slice(0,7),arr=TX[k]=TX[k]||[];const own=false,cf=classifyWhy(x.t,x.a);let c=cf.c;
     const cands=arr.filter(t=>t.s==='man'&&t.p===pay&&!t.m&&Math.abs(t.a-x.a)<0.005&&dayGap(t.d,x.d)<=(x.a<0?3:4));
     let row={id:x.id,d:x.d,t:x.t,a:x.a,b:x.b,c,sc:cf.sc,who:x.who,s:src,p:pay,how:cf.how,why:cf.why};if(!own&&x.who!=='S'&&cf.how)row.rv='p';
     if(!own&&x.who!=='S'){const t0=row.how;applyAmountRules(row);row.ar=1}
