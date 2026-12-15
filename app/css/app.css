@@ -249,3 +249,5 @@ tr.mer td{padding:14px 6px 4px!important;font-size:.74rem;font-weight:700;letter
 .pwsel{font-size:12px;padding:2px 6px;border-radius:999px;margin-left:6px;border:1px solid var(--line);background:var(--surface2)}
 .amxrow{background:color-mix(in srgb,var(--amex) 9%,transparent);border:1px solid color-mix(in srgb,var(--amex) 35%,transparent)!important;border-radius:12px;margin:8px 0}
 .pill.bad{background:var(--bad-bg);color:var(--bad)}
+tr.xsec td{padding-top:14px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#667);border-bottom:1px solid var(--line,#dde3ea)}
+tr.xsub td{font-weight:600;font-size:13px;border-top:1px solid var(--line,#dde3ea)}
