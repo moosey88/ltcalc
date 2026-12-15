@@ -118,7 +118,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target,d=el.dataset;
   if(d.fx)return;
-  if((d.xe!==undefined||d.xal!==undefined)&&typeof xmasChange==='function'){xmasChange(el,d);return}
+  if((d.xe!==undefined||d.xal!==undefined||d.xtab!==undefined)&&typeof xmasChange==='function'){xmasChange(el,d);return}
   if(el.id==='e_pay'){el.dataset.touched='1';return}
   if(el.id==='e_note'){try{const p=(STATE.payMem||{})[merchKey(el.value.trim())];const s=document.getElementById('e_pay');if(p&&s&&!s.dataset.touched)s.value=p}catch(e){}return}
   if(d.pcat){const t=(TX[d.m]||[]).find(x=>x.id===d.pcat);if(t){const c=el.value.split(':')[0],sc=el.value.split(':')[1];audit('Re-categorised in patterns',`${GBP2(Math.abs(t.a))} "${(t.t||'').slice(0,40)}" to ${c==='_skip'?'Bill, debt or transfer':(catName({vars:allVars()},c)||c)}`);t.c=c;t.sc=sc||undefined;t.how='typed';t.why='You chose this category';delete t.rv;saveTx(d.m);invalidate();toast('Category changed');render()}return}
