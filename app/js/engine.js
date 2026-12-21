@@ -60,6 +60,7 @@ function simulate(o={}){POTC={};
       expectedItems(kA).filter(it=>it.sign>0&&it.day<=dA&&!tickRow(kA,it.id)&&!bankRowFor(it,kA)).forEach(it=>{const amt=it.amt;bank+=amt;M.inc+=amt;
         events.push({t,k:'in',n:it.name,a:amt,overdue:true})})}
     P.income.forEach(i=>{if(on(i.day)){const tk=tickRow(k,i.id),a=tk?tk.a:incFor(k,i);if(!tk)bank+=a;M.inc+=a;if(!tk)events.push({t,k:'in',n:i.name,a})}});
+    (P.oneins||[]).forEach(oi=>{if(oi.date!==ds||!(oi.amount>0))return;if(t===start&&oi.date<=asOf&&o.overdue!==false&&typeof expectedItems==='function'&&!o.state)return;const tk=tickRow(k,oi.id),a=tk?tk.a:oi.amount;if(!tk&&!(typeof bankRowFor==='function'&&!o.state&&oi.date<=asOf&&expectedItems(k).some(it=>it.id===oi.id&&bankRowFor(it,k)))){bank+=a;events.push({t,k:'in',n:oi.name||'Money in',a,oneoff:true})}M.inc+=a});
     P.bills.forEach(b=>{
       const fr=b.freq||'monthly';let due=false;
       if(fr==='monthly')due=on(b.day);
@@ -117,7 +118,7 @@ function simulate(o={}){POTC={};
 /* ---- plan-only totals for a month (no actuals) ---- */
 function planMonth(k,P){
   P=P||planFor(k);const y=+k.slice(0,4),m=monthOf(k)-1;
-  const inc=sum(P.income,i=>i.amount);
+  const inc=sum(P.income,i=>i.amount)+sum((P.oneins||[]).filter(o=>(o.date||'').slice(0,7)===k),o=>o.amount||0);
   let bills=0,yearly=0;
   P.bills.forEach(b=>{const fr=b.freq||'monthly';if(fr==='monthly')bills+=b.amount;else if(fr==='yearly'&&m+1===(b.month||12))yearly+=b.amount;else if(fr==='quarterly'&&((m+1-(b.month||1))%3+3)%3===0)yearly+=b.amount});
   const debt=sum(P.debts,d=>(d.pay||0)+(d.extra||0));

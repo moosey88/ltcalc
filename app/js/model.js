@@ -41,7 +41,7 @@ function defaultPlan(){return{
   savings:{monthly:2000,day:1},
   tax:[{id:'tx_main',name:'Personal tax bill',last:null,adj:100,date:'2027-04-30'}],
   goals:[],
-  oneoffs:[],
+  oneoffs:[],oneins:[],
   amex:{closeDay:5,dueDays:25,rate:1,pv:1.2},
   amexShare:0
 }}
