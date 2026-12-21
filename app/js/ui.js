@@ -6,9 +6,10 @@ function fc(){const k=fcKey();if(FC&&FCkey===k)return FC;FC=simulate();FCkey=k;r
 const invalidate=()=>{FC=null;PT=null;AXM=null};
 /* plan fields are edited on a draft, then saved from a chosen month on */
 let DRAFTBASE=null;
-function draft(){if(!DRAFT){DRAFT=clone(planFor(nextMonthK()));DRAFTBASE=clone(DRAFT)}return DRAFT}
+/* the draft is next month's plan. One-offs dated this month live only in this month's plan, so they are brought in so they show on Budgets and survive a save */
+function draft(){if(!DRAFT){const cm=thisMonthK(),cp=planFor(cm);DRAFT=clone(planFor(nextMonthK()));['oneoffs','oneins'].forEach(l=>(cp[l]||[]).forEach(o=>{if((o.date||'').slice(0,7)===cm&&!(DRAFT[l]=DRAFT[l]||[]).some(z=>z.id===o.id))DRAFT[l].push(clone(o))}));DRAFTBASE=clone(DRAFT)}return DRAFT}
 const editing=()=>DRAFT!==null;
-function draftDirty(){return DRAFT&&JSON.stringify(DRAFT)!==JSON.stringify(planFor(nextMonthK()))}
+function draftDirty(){return DRAFT&&JSON.stringify(DRAFT)!==JSON.stringify(DRAFTBASE||planFor(nextMonthK()))}
 function F(root,path,type,val,extra='',nul=false){
   const a=`data-r="${root}" data-p="${path}" data-t="${type}" ${nul?'data-nul="1"':''}`;
   if(type==='bool')return`<input type="checkbox" ${a} ${val?'checked':''} ${extra}>`;
@@ -35,7 +36,7 @@ function draftBarInner(){
   const opts=start?`<option value="${nm}">From ${fmonthLong(nm)} onwards</option>${mo}<option value="correct">Correct the starting plan (changes every month)</option>`:`<option value="${nm}">From ${fmonthLong(nm)} onwards (next month)</option>${mo}<option value="${cm}">From this month, ${fmonthLong(cm)} onwards</option><option value="correct">Fix a mistake in the current plan</option>`;
   return`<div class="draftbar"><span><b>You have unsaved plan changes.</b> <span class="small">Nothing changes until you save. Past months never change.</span></span><span class="row"><label class="small">Apply <select id="draftFrom">${opts}</select></label><button class="btn pri" data-act="savedraft">Save plan</button><button class="btn ghost" data-act="discard">Discard</button></span></div>`}
 /* a one-off belongs to the month of its date: make sure the plan version covering that month (this month or later) has it, whichever "apply from" was chosen */
-function carryOneOffs(src){const cm=thisMonthK();['oneins','oneoffs'].forEach(l=>(src[l]||[]).forEach(o=>{const mk=(o.date||'').slice(0,7);if(!mk||mk<cm)return;const v=versionFor(mk);if(!v||!v.plan)return;const arr=v.plan[l]=v.plan[l]||[];if(!arr.some(z=>z.id===o.id))arr.push(clone(o))}))}
+function carryOneOffs(src,base){const cm=thisMonthK();['oneins','oneoffs'].forEach(l=>((base&&base[l])||[]).forEach(o=>{const mk=(o.date||'').slice(0,7);if(!mk||mk<cm||(src[l]||[]).some(z=>z.id===o.id))return;const v=versionFor(mk);if(v&&v.plan&&v.plan[l])v.plan[l]=v.plan[l].filter(z=>z.id!==o.id)}));['oneins','oneoffs'].forEach(l=>(src[l]||[]).forEach(o=>{const mk=(o.date||'').slice(0,7);if(!mk||mk<cm)return;const v=versionFor(mk);if(!v||!v.plan)return;const arr=v.plan[l]=v.plan[l]||[];if(!arr.some(z=>z.id===o.id))arr.push(clone(o))}))}
 async function saveDraft(){
   const sel=$('#draftFrom'),from=sel?sel.value:nextMonthK();
   await refreshPlan();
@@ -44,11 +45,11 @@ async function saveDraft(){
   if(from==='month'){const cm=thisMonthK(),nm=nextMonthK(),back=clone(planFor(nm));
     commitPlan(DRAFT,cm,'This month only',ME.name||'');
     commitPlan(back,nm,'Back to normal after a one-month change',ME.name||'');
-    carryOneOffs(DRAFT);
+    carryOneOffs(DRAFT,DRAFTBASE);
     DRAFT=null;DRAFTBASE=null;resetHist();invalidate();persistAll();toast('Saved for '+fmonthLong(cm)+' only. '+fmonthLong(nm)+' goes back to your normal plan.');render();return}
   if(from==='correct'){commitPlan(DRAFT,thisMonthK(),'Corrected',ME.name||'',true)}
   else commitPlan(DRAFT,from,'Plan changed',ME.name||'');
-  carryOneOffs(DRAFT);
+  carryOneOffs(DRAFT,DRAFTBASE);
   DRAFT=null;DRAFTBASE=null;resetHist();invalidate();persistAll();toast('Plan saved'+(from==='correct'?'':' from '+fmonthLong(from)));render()}
 /* plain lists of changes between two plans, for the "make this my plan" box */
 function changesBetween(a,b){const out=[];
