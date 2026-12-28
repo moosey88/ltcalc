@@ -1,0 +1,88 @@
+/* ===== Simplified dashboard, first cut: main menu with More, Forecast that carries over month to month, manual Tax payments, To check list ===== */
+const MAIN_TABS=['today','forecast','daily','xmas','networth','debts','taxpay','settings'];
+
+/* ---- menu: the eight main tabs, and everything else under More (nothing is deleted) ---- */
+function navHTML(){
+  const btn=([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}${k==='today'&&reviewCount()?` <span class="nbadge">${reviewCount()}</span>`:''}</button>`;
+  const main=MAIN_TABS.map(k=>TABS.find(t=>t[0]===k)).filter(Boolean),rest=TABS.filter(t=>!MAIN_TABS.includes(t[0])),inMore=rest.some(t=>t[0]===tab);
+  if(inMore)view.moreOpen=true;
+  let h=`<div class="navg"><div class="ng"><div>${main.map(btn).join('')}<button data-act="moretoggle" class="morebtn" aria-selected="${inMore}">More ${view.moreOpen?'▴':'▾'}</button></div></div></div>`;
+  if(view.moreOpen){const groups=[...new Set(rest.map(t=>t[3]))];h+='<div class="navg navmore">'+groups.map(g=>`<div class="ng"><small>${g}</small><div>${rest.filter(t=>t[3]===g).map(btn).join('')}</div></div>`).join('')+'</div>'}
+  return h}
+
+/* ---- one-time start-up data: the two tax payments you gave, the business accounts under Assets, and the To check list ---- */
+const TODO_SEED=[
+ 'Mark Sander\'s pay and Niamh\'s rent as received when they land (they arrive about the 30th and pay for next month). If it is not marked, it has not happened.',
+ 'Confirm the cash in hand (assumed £1,025) on the Cash and bank tab.',
+ 'Erin owes her share of the car insurance (£2,321.71 on Amex, 6 Dec). She paid £350 last year, on 22 Jan 2026. Add the real amount under Budgets, One-off money in, when it arrives.',
+ 'Budgets are lower than what really happens. Six-month averages (Jun to Nov 2026): Shopping £923 against £650, General merchandise £788 against £200, Holiday £316, Entertainment £164, Car £387 (includes a £2,127 July one-off), Wellbeing £87, Other £100, Kids £38. Decide the real figures with Annie, then change them on Budgets.',
+ 'Yolanda, £55 a month (Wellbeing). Not in the plan yet.',
+ 'Sander\'s pay: £1,500 with £500 kept as spending money, so £1,000 reaches the joint account. The plan has £1,000 in and £0 spending money. Decide how to show it.',
+ 'Premium Bonds: £100 a month is the minimum and we add as much as we can. The Forecast keeps £100 in and shows what could move on top.',
+ 'House value: £600,000 (dashboard) or £650,000 (spreadsheet)?',
+ 'Mortgage fix ends 30 Apr 2028. Update the rate and payment at the time.',
+ 'Car insurance renews 6 Dec 2027 on Amex, so it leaves the bank in Jan 2028. The next tax payments (Jan 2028) are after the Forecast ends. Add them when known.',
+ 'Ikea loans: the £62.50 loan ends Apr 2027 and the £71 loan Oct 2028. The app works the end date out from the balances on Debts, so check those balances.',
+ 'The spreadsheet December tab is not filled in and some of its figures are old (broadband £9.10 against £43.50 paid, phones £82.49 against £131.89, Netflix £20.99 against £18.99). The app uses what the bank shows.',
+ 'Add the balances of the Apex Business Compliance, The Farnham Handyman and Home Help Heroes accounts under Assets.',
+ 'Van loan: Sander\'s personal loan, £237.16 a month, paid outside the joint account. It sits under Assets for visibility only.',
+ 'Add the December transactions still to be entered.',
+ 'Christmas: £750 pot for Nov and Dec. Check the monthly split.',
+ 'Month tabs on Forecast run 12 months ahead. Is that far enough?',
+ 'The Admiral Moto extras (£114 to £346 a few times a year) are paid by the kids, so they are not in the household plan.'];
+function redoInit(){let ch=false;
+  if(!Array.isArray(STATE.taxPay)){STATE.taxPay=[{id:'tp1',name:'Self Assessment balance 2025-26',date:'2027-01-31',amt:6816.72,paid:false},{id:'tp2',name:'Second payment on account',date:'2027-07-31',amt:2605.58,paid:false}];ch=true}
+  if(!Array.isArray(STATE.todo)){STATE.todo=TODO_SEED.map((t,i)=>({id:'td'+i,t,done:false}));ch=true}
+  if(!STATE.bizSeed){STATE.bizSeed=1;ch=true;(STATE.assets=STATE.assets||[]);
+    ['Apex Business Compliance account','The Farnham Handyman account','Home Help Heroes Ltd account'].forEach((n,i)=>{if(!STATE.assets.some(a=>a.name===n))STATE.assets.push({id:'a_biz'+i,group:'other',owner:'',name:n,value:null})})}
+  if(STATE.fcMin==null){STATE.fcMin=100;ch=true}
+  if(ch){invalidate();try{persistAll()}catch(e){}}return ch}
+
+/* ---- Forecast: nothing moves into savings except the minimum, so you see what really builds up in the bank ---- */
+let FL=null,FLk='';
+function fcLeft(){const k=fcKey()+JSON.stringify([STATE.fcMin]);if(FL&&FLk===k)return FL;
+  const planOf=m=>{const p=clone(planFor(m));p.savings.sweep=false;p.savings.monthly=Math.max(p.savings.monthly||0,STATE.fcMin||0);return p};
+  FL=simulate({planOf});FLk=k;return FL}
+function trendOf(vals){const n=vals.length,mx=(n-1)/2,my=sum(vals,v=>v)/n;let sxy=0,sxx=0;vals.forEach((v,i)=>{sxy+=(i-mx)*(v-my);sxx+=(i-mx)**2});const b=sxx?sxy/sxx:0;return{a:my-b*mx,b}}
+function bigOf(S,m,P){const cards=new Set((P.bills||[]).filter(b=>b.card).map(b=>b.name));return sum(S.events.filter(e=>ym(e.t)===m&&['yearly','one','lump'].includes(e.k)&&!cards.has(e.n)),e=>-e.a)}
+function forecastTop(S){
+  const buf=STATE.buffer||0,ms=S.months.slice(0,13),t0=S.days[0].t,days13=S.days.filter(d=>d.t<=t0+395*DAY),low=days13.reduce((a,b)=>b.tru<a.tru?b:a,days13[0]);
+  const T=trendOf(ms.map(x=>x.endBank)),rows=ms.map((x,i)=>{const y=+x.k.slice(0,4),mo=+x.k.slice(5,7)-1;return{t:U(y,mo,1),end:x.endBank,trend:T.a+T.b*i}});
+  const room=low.tru-buf,banner=room>=0?`<div class="note" style="border-color:var(--good)"><b class="pos">${GBP(room)} could move to savings now.</b> The lowest cash ahead is ${GBP(low.tru)} on ${fdate(low.t)} (after setting aside what you owe Amex), less your ${GBP(buf)} buffer.</div>`
+    :`<div class="note" style="border-color:var(--bad)"><b class="neg">About ${GBP(-room)} has to come from savings or elsewhere before ${fdate(low.t)}.</b> The lowest cash ahead is ${GBP(low.tru)} (after setting aside what you owe Amex), against your ${GBP(buf)} buffer.</div>`;
+  return`<div class="panel c12"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:10px"><h2 style="margin:0">Cash left at the end of each month <span class="muted small">carried over month to month</span></h2>
+    <label class="small">Minimum into Premium Bonds each month £ ${F('state','fcMin','num',STATE.fcMin??100,'style="width:80px"')}</label></div>
+   <p class="small ink2" style="margin:6px 0 8px">If every budget is kept and nothing else moves into savings. The start is your real bank balance, so typing today's balance on Today or Cash and bank resets it. The trend line is heading <b>${T.b>=0?'up':'down'} about ${GBP(Math.abs(T.b))} a month</b>. The red warning at the top of the page leaves out the £100 minimum, so its figure is a little different.</p>
+   ${banner}${lineChart('fcl',rows,{label:'Cash left at the end of each month',buffer:buf,series:[{k:'end',c:'var(--good)',name:'Cash left'},{k:'trend',c:'var(--muted)',name:'Trend',dash:1}]})}</div>`}
+
+/* ---- Tax: payments you type in, taken from the bank on their date ---- */
+function vTaxPay(){
+  const L=STATE.taxPay||[],todo=sum(L.filter(t=>!t.paid),t=>t.amt||0),paid=sum(L.filter(t=>t.paid),t=>t.amt||0);
+  return intro('Your tax payments, filled in by hand. Each one comes out of the bank on its date and shows on the Forecast under Big and irregular. Tick Paid once it has left the bank and it stops being counted ahead.')+`
+  <div class="kpis"><div class="kpi"><span>Still to pay</span><b>${GBP2(todo)}</b></div><div class="kpi"><span>Paid so far</span><b class="pos">${GBP2(paid)}</b></div></div>
+  <div class="panel"><div class="tblwrap"><table><thead><tr><th>What</th><th>Due on</th><th class="n">Amount £</th><th style="text-align:center">Paid</th><th></th></tr></thead><tbody>
+   ${L.map((t,i)=>`<tr><td>${F('state',`taxPay.${i}.name`,'str',t.name,'style="min-width:240px"')}</td><td>${F('state',`taxPay.${i}.date`,'date',t.date)}</td><td class="n">${F('state',`taxPay.${i}.amt`,'num',t.amt,'style="width:120px"')}</td><td style="text-align:center">${F('state',`taxPay.${i}.paid`,'bool',t.paid)}</td><td>${delBtn('state','taxPay',i)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No tax payments yet.</td></tr>'}</tbody></table></div>
+   <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-act="addtaxpay">+ Add a tax payment</button><span class="small muted">The HMRC tax on shares (£1,000 a month) is on the Debts tab. The old tax savings planner is under More.</span></div></div>`}
+
+/* ---- To check: things to come back to ---- */
+const STARTING=[
+ {id:'i_niamhrent',what:'Niamh: rent, £150 a month, arrives on the 30th (in the bank on 30 Nov, not in the plan)',has:p=>p.income.some(i=>i.id==='i_niamhrent'),add:p=>p.income.push({id:'i_niamhrent',name:'Niamh: rent',amount:150,day:30})},
+ {id:'v_pets',what:'Pets and grooming budget £58 a month (the Wuff Society groomer)',has:p=>{const v=p.vars.find(x=>x.id==='v_pets');return!v||v.budget>0},add:p=>{const v=p.vars.find(x=>x.id==='v_pets');if(v)v.budget=58}},
+ {id:'yearly_membership',what:'Membership fee, £300 each August, on Amex',has:p=>p.bills.some(b=>b.id==='yearly_membership'||/membership/i.test(b.name||'')),add:p=>p.bills.push({id:'yearly_membership',name:'Membership fee (on Amex)',amount:300,day:5,month:8,kind:'want',freq:'yearly',spread:false,card:true,match:'membership'})}];
+function vToCheck(){
+  const p=draft(),todo=STATE.todo||[],open=todo.filter(t=>!t.done).length,pending=STARTING.filter(s=>!s.has(p));
+  return draftBar()+intro('Things to check and come back to. Tick one off when it is sorted, edit the wording, or add your own.')+`
+  ${pending.length?`<div class="panel" style="border-color:var(--good)"><h2>Starting changes to the plan <span class="muted small">from what you told me</span></h2>
+   <ul class="small ink2" style="margin:6px 0 10px">${pending.map(s=>`<li>${esc(s.what)}</li>`).join('')}</ul>
+   <button class="btn pri" data-act="applystart">Put these in my draft</button> <span class="small muted">Nothing is saved yet. They go into the draft, then press Save plan. Choose "From this month" so December picks up the rent.</span></div>`:''}
+  <div class="panel"><h2>To check <span class="muted small">${open} open of ${todo.length}</span></h2>
+   <div class="list">${todo.map((t,i)=>`<div class="item" style="align-items:flex-start;gap:10px;${t.done?'opacity:.55':''}"><span style="padding-top:6px">${F('state',`todo.${i}.done`,'bool',t.done)}</span><span style="flex:1"><textarea data-r="state" data-p="todo.${i}.t" data-t="str" rows="2" style="width:100%;font:inherit">${esc(t.t)}</textarea></span>${delBtn('state','todo',i)}</div>`).join('')||'<p class="muted">Nothing to check.</p>'}</div>
+   <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="addtodo">+ Add something to check</button></div></div>`}
+
+/* clicks from the new tabs: returns true when it handled the click */
+function redoAct(a,d){
+  if(a==='moretoggle'){view.moreOpen=!view.moreOpen;render();return true}
+  if(a==='addtaxpay'){(STATE.taxPay=STATE.taxPay||[]).push({id:'tp'+uid(),name:'Tax payment',date:addDays(todayISO(),30),amt:0,paid:false});invalidate();persistAll();render();return true}
+  if(a==='addtodo'){(STATE.todo=STATE.todo||[]).push({id:'td'+uid(),t:'',done:false});persistAll();render();return true}
+  if(a==='applystart'){const p=draft();STARTING.forEach(s=>{if(!s.has(p))s.add(p)});toast('Added to your draft. Press Save plan.');render();return true}
+  return false}

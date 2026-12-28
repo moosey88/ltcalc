@@ -10,16 +10,15 @@ document.addEventListener('pointercancel',()=>{ptrDown=false},true);
 document.addEventListener('focusout',()=>setTimeout(maybeRender,0));
 function updateDraftBar(){const h=$('#draftHost');if(!h)return;const now=draftBarInner(),had=!!h.firstElementChild;if(!!now===had)return;h.innerHTML=now}
 const TABS=[['today','Today',vToday,'Every day'],['forecast','Forecast',vForecast,'Every day'],['daily','Day to day',vDaily,'Every day'],['cash','Cash and bank',vCash,'Every day'],
- ['where','Where it goes',vWhere,'Understand'],['patterns','Patterns',vPatterns,'Understand'],['pva','Plan vs actual',vPva,'Understand'],['whatif','What if',vWhatIf,'Understand'],['networth','Net worth',vNetworth,'Understand'],['retire','Retirement',vRetire,'Understand'],
- ['budgets','Budgets',vBudgets,'Commitments'],['debts','Debts',vDebts,'Commitments'],['goals','Goals and holidays',vGoals,'Commitments'],['xmas','Christmas',vXmas,'Commitments'],['tax','Tax',vTax,'Commitments'],['amex','Amex',vAmex,'Commitments'],
- ['improve','Improvements',vImprove,'Help and settings'],['guide','Guide',vGuide,'Help and settings'],['settings','Settings',vSettings,'Help and settings']];
+ ['where','Where it goes',vWhere,'Understand'],['patterns','Patterns',vPatterns,'Understand'],['pva','Plan vs actual',vPva,'Understand'],['whatif','What if',vWhatIf,'Understand'],['networth','Assets',vNetworth,'Understand'],['retire','Retirement',vRetire,'Understand'],
+ ['budgets','Budgets',vBudgets,'Commitments'],['debts','Debts',vDebts,'Commitments'],['goals','Goals and holidays',vGoals,'Commitments'],['xmas','Christmas',vXmas,'Commitments'],['taxpay','Tax',vTaxPay,'Commitments'],['tax','Tax savings planner',vTax,'Commitments'],['amex','Amex',vAmex,'Commitments'],
+ ['todo','To check',vToCheck,'Help and settings'],['improve','Improvements',vImprove,'Help and settings'],['guide','Guide',vGuide,'Help and settings'],['settings','Settings',vSettings,'Help and settings']];
 function render(){
-  const groups=[...new Set(TABS.map(t=>t[3]))];
-  $('#nav').innerHTML='<div class="navg">'+groups.map(g=>`<div class="ng"><small>${g}</small><div>${TABS.filter(t=>t[3]===g).map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}${k==='today'&&reviewCount()?` <span class="nbadge">${reviewCount()}</span>`:''}</button>`).join('')}</div></div>`).join('')+'</div>';
+  $('#nav').innerHTML=navHTML();
   let html;try{html=TABS.find(x=>x[0]===tab)[2]()}catch(e){console.error(e);html=`<div class="panel"><h2>Something went wrong on this tab</h2><p class="small muted">${esc(e.message)}</p></div>`}
   $('#main').innerHTML=html;try{applyTips()}catch(e){}
   if(view.modal==='commit')$('#main').insertAdjacentHTML('beforeend',commitModal())}
-function go(t){tab=t;view.modal=null;render();window.scrollTo(0,0)}
+function go(t){tab=t;view.modal=null;if(MAIN_TABS.includes(t))view.moreOpen=false;render();window.scrollTo(0,0)}
 function afterState(path,v){
   const m=path.match(/^debtBal\.(.+)$/);
   if(m){const id=m[1];const dn=(curPlan().debts.find(x=>x.id===id)||{}).name||id;audit('Debt balance changed',`${dn}: ${v==null?'cleared':GBP2(v)}`);if(v!=null){(STATE.debtLog[id]=STATE.debtLog[id]||[]).push({d:todayISO(),b:v});if(STATE.debtStart[id]==null)STATE.debtStart[id]=v}}
@@ -39,6 +38,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.tab){go(b.dataset.tab);return}
   if(b.dataset.go){go(b.dataset.go);return}
   if(typeof xmasAct==='function'&&xmasAct(b.dataset.act,b.dataset))return;
+  if(redoAct(b.dataset.act,b.dataset))return;
   const a=b.dataset.act,d=b.dataset;
   if(b.tagName==='INPUT'&&b.type==='checkbox')return;
   if(a==='win'){view.win=+d.w;render()}
@@ -84,7 +84,7 @@ document.addEventListener('click',e=>{
   else if(a==='impdone'){const x=(STATE.improvements||[]).find(y=>y.id===d.id);if(x){x.status=x.status==='done'?'open':'done';persistAll();render()}}
   else if(a==='impdel'){STATE.improvements=(STATE.improvements||[]).filter(y=>y.id!==d.id);persistAll();render()}
   else if(a==='impcopy'){const t=(STATE.improvements||[]).filter(x=>x.status!=='done').map(x=>`- [${x.type}${x.where?', '+x.where:''}] ${x.text} (${x.by||'someone'}, ${x.d})`).join('\n')||'Nothing open';const o=$('#impOut');o.style.display='block';o.value=t;o.select();try{navigator.clipboard.writeText(t);toast('Copied')}catch(e){toast('Select and copy the text below')}}
-  else if(a==='addsug'){const s=YEARLY_SUGGEST[+d.i];draft().bills.push({id:'yearly_'+uid(),name:s.n,amount:s.a,day:s.d,month:s.m,kind:s.k,freq:'yearly',spread:!!s.spread,match:''});render()}
+  else if(a==='addsug'){const s=YEARLY_SUGGEST[+d.i];draft().bills.push({id:'yearly_'+uid(),name:s.n,amount:s.a,day:s.d,month:s.m,kind:s.k,freq:'yearly',spread:!!s.spread,card:!!s.card,match:''});render()}
   else if(a==='addsub'){const v=draft().vars[+d.i];(v.subs=v.subs||[]).push({id:'s_'+uid(),name:'New sub-category'});render()}
   else if(a==='delsub'){draft().vars[+d.i].subs.splice(+d.j,1);render()}
   else if(a==='addasset'){STATE.assets.push({id:'a_'+uid(),group:'other',owner:'',name:'New asset',value:null});persistAll();render()}
@@ -100,7 +100,7 @@ document.addEventListener('click',e=>{
   else if(a==='fixopen'){view.fixOpen=view.fixOpen===false;render()}
   else if(a==='cashintoggle'){view.cashIn=!view.cashIn;render()}
   else if(a==='cashinadd'){const v=parseFloat($('#ci_a').value),dt=$('#ci_d').value;if(!(v>0)||!dt){toast('Type the amount and date');return}
-    const who=$('#ci_w').value,inc=who==='Annie'?'i_annie':'i_sander';(STATE.cash=STATE.cash||[]).push({id:'c_'+uid(),d:dt,type:'in',a:v,who,note:$('#ci_n').value.trim()||'Cash from '+who,inc});
+    const who=$('#ci_w').value,inc=who==='Annie'?'i_annie':who==='Sander'?'i_sander':undefined;(STATE.cash=STATE.cash||[]).push({id:'c_'+uid(),d:dt,type:'in',a:v,who,note:$('#ci_n').value.trim()||'Cash from '+who,inc});
     audit('Cash received',`${GBP2(v)} from ${who} on ${dt}`);invalidate();persistAll();toast('Added to your cash pot');render()}
   else if(a==='cashindel'){const e=(STATE.cash||[]).find(x=>x.id===d.id);if(e){audit('Cash received removed',`${GBP2(e.a)} on ${e.d}`);STATE.cash=STATE.cash.filter(x=>x.id!==d.id);invalidate();persistAll();render()}}
   else if(a==='ertoggle'){view.erOpen=view.erOpen||{};view.erOpen[d.id]=!view.erOpen[d.id];render()}
@@ -153,5 +153,5 @@ document.addEventListener('input',e=>{
   cancelAnimationFrame(view.raf);view.raf=requestAnimationFrame(()=>{scPaint()})});
 $('#themeBtn').addEventListener('click',()=>{const r=document.documentElement;const dark=r.dataset.theme==='dark';r.dataset.theme=dark?'light':'dark'});
 (function boot(){
-  const had=loadLocal();try{splitIkea();reconcileTicks();fixWeakClass();fixBillMatches();fixAmountRules();fixAdmiral();mergeTypedCredits()}catch(e){}ensureSnapshot();render();if(had)setSync('Loaded from this device','');
+  const had=loadLocal();try{splitIkea();reconcileTicks();fixWeakClass();fixBillMatches();fixAmountRules();fixAdmiral();mergeTypedCredits();redoInit()}catch(e){}ensureSnapshot();render();if(had)setSync('Loaded from this device','');
   connectDb().catch(()=>{})})();

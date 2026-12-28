@@ -251,3 +251,6 @@ tr.mer td{padding:14px 6px 4px!important;font-size:.74rem;font-weight:700;letter
 .pill.bad{background:var(--bad-bg);color:var(--bad)}
 tr.xsec td{padding-top:14px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#667);border-bottom:1px solid var(--line,#dde3ea)}
 tr.xsub td{font-weight:600;font-size:13px;border-top:1px solid var(--line,#dde3ea)}
+/* More menu */
+.navmore{margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ng .morebtn{border:1px dashed var(--line)}

@@ -24,7 +24,7 @@ function vCash(){
    <div class="panel c7"><h2>Household cash</h2>
     <div class="entry" style="margin-bottom:6px"><label>Date<input type="date" id="c_date" value="${todayISO()}"></label>
      <label>What happened<select id="c_type"><option value="in">Cash came in</option><option value="out">Taken out of bank</option><option value="deposit">Paid into bank</option></select></label>
-     <label>Amount £<input type="number" step="0.01" id="c_amt"></label><label>Who<select id="c_who"><option>Annie</option><option>Sander</option></select></label>
+     <label>Amount £<input type="number" step="0.01" id="c_amt"></label><label>Who<select id="c_who"><option>Annie</option><option>Sander</option><option>Erin</option></select></label>
      <label>What for<input type="text" id="c_note" placeholder="e.g. garden job"></label><button class="btn" data-act="addcash">Add</button></div>
     <p class="small muted" style="margin:0 0 10px">Cash you spend is entered on Day to day with "Household cash". Cash withdrawals and deposits on a NatWest file are logged here automatically.</p>
     <div class="tblwrap"><table><thead><tr><th>Date</th><th>What happened</th><th>Who</th><th>What for</th><th class="n">£</th><th class="n">Cash after</th><th></th></tr></thead><tbody>

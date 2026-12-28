@@ -89,6 +89,7 @@ function simulate(o={}){POTC={};
     (xfer[t]||[]).forEach(x=>{const rem=typeof xferRemaining==='function'&&!o.state?xferRemaining(k,x):x.amount;if(!tickRow(k,x.id)){bank-=rem;events.push({t,k:'xfer',n:x.name,a:-rem})}M.xfer+=x.amount});
     (P.oneoffs||[]).forEach(oo=>{if(oo.date!==ds)return;M.one+=oo.amount;events.push({t,k:'one',n:oo.name,a:-oo.amount,pay:oo.pay});
       if(oo.pay==='amex'){cycle+=oo.amount;cardSpend+=oo.amount}else if(oo.pay==='savings'){const tk=Math.min(pots.general,oo.amount);pots.general-=tk;bank-=oo.amount-tk}else bank-=oo.amount});
+    (st.taxPay||[]).forEach(tp=>{if(tp.paid||tp.date!==ds||!(tp.amt>0))return;M.one+=tp.amt;bank-=tp.amt;events.push({t,k:'one',n:tp.name,a:-tp.amt})});
     const G=buildGoals(P,{...st,goalSaved:{},taxSaved:{}});
     if(sset.has(t)){let avail=P.savings.monthly;const stk=tickRow(k,'sav');if(!stk){bank-=avail;events.push({t,k:'save',n:'Transfer to savings',a:-avail})}M.sav+=avail;const idx=sdays.indexOf(t);
       G.forEach(g=>{if(pots[g.id]==null)pots[g.id]=0});

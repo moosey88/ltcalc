@@ -46,7 +46,7 @@ const YEARLY_SUGGEST=[
  {n:'Family birthdays',a:450,m:4,d:1,k:'want',key:'birthday',spread:true,conf:'sheet',ev:'Apr/May: £743 in 2023, £219 in 2025, £410 in 2026. £450 is a middle guess.'},
  {n:'Garden waste bin (Waverley)',a:88,m:6,d:1,k:'need',key:'waverl',conf:'sheet',ev:'May 2023 £79 and Jun 2026 £88.'},
  {n:'Car service and MOT',a:300,m:3,d:1,k:'need',key:'service',conf:'once',ev:'Halfords £301 (Mar 2023) and Kwik Fit £167 (Jul 2023). Only 2023 shows it, so check.'},
- {n:'Vet bills not covered by insurance',a:585,m:4,d:1,k:'need',key:'vet bills',conf:'once',ev:'Vets £585 in Apr 2023, seen once. Delete it if your cover now handles this.'}];
+ {n:'Membership fee (on Amex)',a:300,m:8,d:5,k:'want',key:'membership',card:true,conf:'sheet',ev:'£300 each August (2025 and 2026), paid on Amex.'}];
 function yearlySuggestPanel(p){
   const have=s=>p.bills.some(b=>(b.name||'').toLowerCase().includes(s.key)||(s.n.toLowerCase()===(b.name||'').toLowerCase()));
   const rest=YEARLY_SUGGEST.map((s,i)=>({s,i})).filter(x=>!have(x.s));
