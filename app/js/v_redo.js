@@ -40,9 +40,13 @@ function redoInit(){let ch=false;
 
 /* ---- Forecast: nothing moves into savings except the minimum, so you see what really builds up in the bank ---- */
 let FL=null,FLk='';
-function fcLeft(){const k=fcKey()+JSON.stringify([STATE.fcMin]);if(FL&&FLk===k)return FL;
-  const planOf=m=>{const p=clone(planFor(m));p.savings.sweep=false;p.savings.monthly=Math.max(p.savings.monthly||0,STATE.fcMin||0);return p};
-  FL=simulate({planOf});FLk=k;return FL}
+function fcLeft(){const k=fcKey()+JSON.stringify([STATE.fcMin,STATE.fcRest,STATE.asOf,todayISO()]);if(FL&&FLk===k)return FL;
+  const now=thisMonthK(),cut=(STATE.asOf&&STATE.asOf.slice(0,7)===now?STATE.asOf:todayISO()).slice(8)*1;
+  const planOf=m=>{const p=clone(planFor(m));p.savings.sweep=false;p.savings.monthly=Math.max(p.savings.monthly||0,STATE.fcMin||0);
+    if(m===now&&!STATE.fcRest){/* the bank balance you typed already has everything up to its date; spending not marked has not happened */
+      p.vars.forEach(v=>{v.budget=0;v.pot=null});p.bills=p.bills.filter(b=>(b.day||1)>cut);p.debts=p.debts.filter(d=>(d.day||1)>cut);p.transfers=(p.transfers||[]).filter(x=>(x.day||2)>cut)}
+    return p};
+  FL=simulate({planOf,overdue:false});FLk=k;return FL}
 function trendOf(vals){const n=vals.length,mx=(n-1)/2,my=sum(vals,v=>v)/n;let sxy=0,sxx=0;vals.forEach((v,i)=>{sxy+=(i-mx)*(v-my);sxx+=(i-mx)**2});const b=sxx?sxy/sxx:0;return{a:my-b*mx,b}}
 function bigOf(S,m,P){const cards=new Set((P.bills||[]).filter(b=>b.card).map(b=>b.name));return sum(S.events.filter(e=>ym(e.t)===m&&['yearly','one','lump'].includes(e.k)&&!cards.has(e.n)),e=>-e.a)}
 function forecastTop(S){
@@ -52,7 +56,7 @@ function forecastTop(S){
     :`<div class="note" style="border-color:var(--bad)"><b class="neg">About ${GBP(-room)} has to come from savings or elsewhere before ${fdate(low.t)}.</b> The lowest cash ahead is ${GBP(low.tru)} (after setting aside what you owe Amex), against your ${GBP(buf)} buffer.</div>`;
   return`<div class="panel c12"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:10px"><h2 style="margin:0">Cash left at the end of each month <span class="muted small">carried over month to month</span></h2>
     <label class="small">Minimum into Premium Bonds each month £ ${F('state','fcMin','num',STATE.fcMin??100,'style="width:80px"')}</label></div>
-   <p class="small ink2" style="margin:6px 0 8px">If every budget is kept and nothing else moves into savings. The start is your real bank balance, so typing today's balance on Today or Cash and bank resets it. The trend line is heading <b>${T.b>=0?'up':'down'} about ${GBP(Math.abs(T.b))} a month</b>.</p>
+   <p class="small ink2" style="margin:6px 0 8px">If every budget is kept and nothing else moves into savings. The start is your real bank balance, so typing today's balance on Today or Cash and bank resets it. For the rest of this month only what is still due after that balance's date counts, and spending you have not marked counts as not happened. The trend line is heading <b>${T.b>=0?'up':'down'} about ${GBP(Math.abs(T.b))} a month</b>.</p>
    ${banner}${lineChart('fcl',rows,{label:'Cash left at the end of each month',buffer:buf,series:[{k:'end',c:'var(--good)',name:'Cash left'},{k:'trend',c:'var(--muted)',name:'Trend',dash:1}]})}</div>`}
 
 /* ---- Tax: payments you type in, taken from the bank on their date ---- */
@@ -67,6 +71,7 @@ function vTaxPay(){
 /* ---- To check: things to come back to ---- */
 const STARTING=[
  {id:'i_niamhrent',what:'Niamh: rent, £150 a month, arrives on the 30th (in the bank on 30 Nov, not in the plan)',has:p=>p.income.some(i=>i.id==='i_niamhrent'),add:p=>p.income.push({id:'i_niamhrent',name:'Niamh: rent',amount:150,day:30})},
+ {id:'o_erin',what:'Erin: £350 towards the car insurance, expected 22 Jan 2027 (she paid £350 last year)',has:p=>(p.oneins||[]).some(o=>o.id==='o_erin'),add:p=>{(p.oneins=p.oneins||[]).push({id:'o_erin',name:'Erin: car insurance share',amount:350,date:'2027-01-22'})}},
  {id:'v_pets',what:'Pets and grooming budget £58 a month (the Wuff Society groomer)',has:p=>{const v=p.vars.find(x=>x.id==='v_pets');return!v||v.budget>0},add:p=>{const v=p.vars.find(x=>x.id==='v_pets');if(v)v.budget=58}},
  {id:'yearly_membership',what:'Membership fee, £300 each August, on Amex',has:p=>p.bills.some(b=>b.id==='yearly_membership'||/membership/i.test(b.name||'')),add:p=>p.bills.push({id:'yearly_membership',name:'Membership fee (on Amex)',amount:300,day:5,month:8,kind:'want',freq:'yearly',spread:false,card:true,match:'membership'})}];
 function vToCheck(){
