@@ -33,7 +33,7 @@ const TODO_SEED=[
 function redoInit(){let ch=false;
   if(!Array.isArray(STATE.taxPay)){STATE.taxPay=[{id:'tp1',name:'Self Assessment balance 2025-26',date:'2027-01-31',amt:6816.72,paid:false},{id:'tp2',name:'Second payment on account',date:'2027-07-31',amt:2605.58,paid:false}];ch=true}
   if(!Array.isArray(STATE.todo)){STATE.todo=TODO_SEED.map((t,i)=>({id:'td'+i,t,done:false}));ch=true}
-  if(!STATE.bizSeed){STATE.bizSeed=1;ch=true;(STATE.assets=STATE.assets||[]);
+  if(false){(STATE.assets=STATE.assets||[]);
     ['Apex Business Compliance account','The Farnham Handyman account','Home Help Heroes Ltd account'].forEach((n,i)=>{if(!STATE.assets.some(a=>a.name===n))STATE.assets.push({id:'a_biz'+i,group:'other',owner:'',name:n,value:null})})}
   if(!STATE.taxV2){STATE.taxV2=1;ch=true;const L=STATE.taxPay=STATE.taxPay||[],nm={tp1:['Self Assessment balance 2025-26','Sander: Self Assessment balance 2025-26'],tp2:['Second payment on account','Sander: second payment on account']};
     L.forEach(t=>{const r=nm[t.id];if(r&&t.name===r[0])t.name=r[1]});
@@ -45,6 +45,19 @@ function redoInit(){let ch=false;
      'Tax: January 2028 will bring another bill of similar size. Start a monthly tax pot (about £780 a month for Sander and Annie together is a starting guess) and put 30 to 35% of any untaxed income aside the day it arrives.',
      'Tax: HMRC tax on shares, £1,000 a month, about £29,900 outstanding to Sep 2029. Ask whether interest is running and whether it is already a payment plan (it may stop the online plan for the Self Assessment).',
      'Savings: how much is in Premium Bonds and other savings today? Needed to decide how much of the tax can be paid without a payment plan.'].forEach((t,i)=>{if(!STATE.todo.some(x=>x.id==='td_tx'+i))STATE.todo.push({id:'td_tx'+i,t,done:false})})}
+  if(!STATE.acctV3){STATE.acctV3=1;ch=true;const A=STATE.assets=STATE.assets||[],d=todayISO();
+    STATE.assets=A.filter(x=>!/^a_biz\d$/.test(x.id));/* my first start-up added duplicates of accounts you already had */
+    const setV=(id,v)=>{const x=STATE.assets.find(q=>q.id===id);if(x){x.value=v;x.updated=d}};
+    setV('a_13drcp',4522);setV('a_lrqmiq',30000);setV('a_hhh',768);
+    const pb=STATE.assets.find(q=>q.id==='a_pbA'),ps=STATE.assets.find(q=>q.id==='a_pbS');if(pb&&ps){pb.value=6000-(ps.value||0);pb.updated=d}
+    STATE.tbc=[{id:'tbc_erin',name:'Erin: what we said we would pay (£4,300 less £450 car insurance already paid for her)',amt:3850,dir:'out'}];
+    const T={td2:{t:'Erin: we said we would pay her £4,300, and £380 plus £70 of her car insurance has already been paid, so £3,850 is left to pay. Date to be confirmed. It is listed under the chart on Forecast; pick a month there to count it in.'},
+      td6:{t:'Premium Bonds: £100 a month is the minimum and we add as much as we can. About £6,000 is in Premium Bonds now.'},td8:{done:true},td9:{done:true},td10:{done:true},td11:{done:true},td12:{t:'Business account balances entered under Assets (Handyman £4,522, Apex £30,000, Home Help Heroes £768). Still to do: add the December transactions that are missing.'},
+      td15:{done:true},td_tx0:{t:'Tax: Farnham Handyman is a limited company. The accountant has worked out the personal tax. HMRC has to be phoned to pay in instalments.',done:true},
+      td_tx2:{t:'Tax: the July payments can probably be reduced, but whatever is not paid then will have to be paid later.'},
+      td_tx3:{t:'Tax pot: parked for now. Decide the monthly amount later.'},td_tx4:{t:'HMRC tax on shares: the £1,000 a month already includes the interest, which was added at the start and split across the instalments.',done:true},
+      td_tx5:{t:'Savings: about £6,000 in Premium Bonds. Assets also show Handyman £4,522, Apex £30,000, Home Help Heroes £768. Check the split between Annie and Sander.',done:true}};
+    (STATE.todo||[]).forEach(x=>{const u=T[x.id];if(u)Object.assign(x,u)})}
   if(STATE.fcMin==null){STATE.fcMin=100;ch=true}
   if(ch){invalidate();try{persistAll()}catch(e){}}return ch}
 
@@ -54,6 +67,7 @@ function fcLeft(){const k=fcKey()+JSON.stringify([STATE.fcMin,STATE.fcRest,STATE
   const now=thisMonthK(),cut=(STATE.asOf&&STATE.asOf.slice(0,7)===now?STATE.asOf:todayISO()).slice(8)*1;
   const planOf=m=>{const p=clone(planFor(m));fcApplyEdits(p,m);p.savings.sweep=false;p.savings.monthly=Math.max(p.savings.monthly||0,STATE.fcMin||0);
     if(m===now&&!STATE.fcRest){/* the bank balance you typed already has everything up to its date; spending not marked has not happened */
+      {const ts=(p.transfers||[]).find(x=>x.id==='t_sander'),is=p.income.find(x=>x.id==='i_sander');if(ts&&is&&ts.amount>0&&(ts.day||2)<=cut)is.amount=Math.max(0,is.amount-ts.amount)}/* his spending money comes out of the pay he has not received yet */
       p.vars.forEach(v=>{v.budget=0;v.pot=null});p.bills=p.bills.filter(b=>(b.day||1)>cut);p.debts=p.debts.filter(d=>(d.day||1)>cut);p.transfers=(p.transfers||[]).filter(x=>(x.day||2)>cut)}
     return p};
   FL=simulate({planOf,overdue:false});FLk=k;return FL}
@@ -67,7 +81,7 @@ function forecastTop(S){
   return`<div class="panel c12"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:10px"><h2 style="margin:0">Cash left at the end of each month <span class="muted small">carried over month to month</span></h2>
     <label class="small">Minimum into Premium Bonds each month £ ${F('state','fcMin','num',STATE.fcMin??100,'style="width:80px"')}</label></div>
    <p class="small ink2" style="margin:6px 0 8px">If every budget is kept and nothing else moves into savings. The start is your real bank balance, so typing today's balance on Today or Cash and bank resets it. For the rest of this month only what is still due after that balance's date counts, and spending you have not marked counts as not happened. The trend line is heading <b>${T.b>=0?'up':'down'} about ${GBP(Math.abs(T.b))} a month</b>.</p>
-   ${banner}${lineChart('fcl',rows,{label:'Cash left at the end of each month',buffer:buf,series:[{k:'end',c:'var(--good)',name:'Cash left'},{k:'trend',c:'var(--muted)',name:'Trend',dash:1}]})}</div>`}
+   ${banner}${fcTbc()}${lineChart('fcl',rows,{label:'Cash left at the end of each month',buffer:buf,series:[{k:'end',c:'var(--good)',name:'Cash left'},{k:'trend',c:'var(--muted)',name:'Trend',dash:1}]})}</div>`}
 
 /* ---- Tax: payments you type in, taken from the bank on their date ---- */
 function vTaxPay(){
@@ -81,7 +95,7 @@ function vTaxPay(){
 /* ---- To check: things to come back to ---- */
 const STARTING=[
  {id:'i_niamhrent',what:'Niamh: rent, £150 a month, arrives on the 30th (in the bank on 30 Nov, not in the plan)',has:p=>p.income.some(i=>i.id==='i_niamhrent'),add:p=>p.income.push({id:'i_niamhrent',name:'Niamh: rent',amount:150,day:30})},
- {id:'o_erin',what:'Erin: £350 towards the car insurance, expected 22 Jan 2027 (she paid £350 last year)',has:p=>(p.oneins||[]).some(o=>o.id==='o_erin'),add:p=>{(p.oneins=p.oneins||[]).push({id:'o_erin',name:'Erin: car insurance share',amount:350,date:'2027-01-22'})}},
+ {id:'i_sander15',what:'Sander: pay £1,500 a month with £500 spending money, so £1,000 still reaches the joint account',has:p=>{const i=p.income.find(x=>x.id==='i_sander'),t=(p.transfers||[]).find(x=>x.id==='t_sander');return!i||!t||(i.amount>=1500&&t.amount>=500)},add:p=>{const i=p.income.find(x=>x.id==='i_sander'),t=(p.transfers||[]).find(x=>x.id==='t_sander');if(i)i.amount=1500;if(t)t.amount=500}},
  {id:'v_pets',what:'Pets and grooming budget £58 a month (the Wuff Society groomer)',has:p=>{const v=p.vars.find(x=>x.id==='v_pets');return!v||v.budget>0},add:p=>{const v=p.vars.find(x=>x.id==='v_pets');if(v)v.budget=58}},
  {id:'yearly_membership',what:'Membership fee, £300 each August, on Amex',has:p=>p.bills.some(b=>b.id==='yearly_membership'||/membership/i.test(b.name||'')),add:p=>p.bills.push({id:'yearly_membership',name:'Membership fee (on Amex)',amount:300,day:5,month:8,kind:'want',freq:'yearly',spread:false,card:true,match:'membership'})}];
 function vToCheck(){
@@ -100,6 +114,8 @@ function redoAct(a,d){
   if(a==='addtaxpay'){(STATE.taxPay=STATE.taxPay||[]).push({id:'tp'+uid(),name:'Tax payment',date:addDays(todayISO(),30),amt:0,paid:false});invalidate();persistAll();render();return true}
   if(a==='addtodo'){(STATE.todo=STATE.todo||[]).push({id:'td'+uid(),t:'',done:false});persistAll();render();return true}
   if(a==='applystart'){const p=draft();STARTING.forEach(s=>{if(!s.has(p))s.add(p)});toast('Added to your draft. Press Save plan.');render();return true}
+  if(a==='tbcin'){const t=(STATE.tbc||[]).find(x=>x.id===d.id),sel=$('#tbc_'+d.id);if(t&&sel){(STATE.fcOne=STATE.fcOne||[]).push({id:'fo'+uid(),m:sel.value,name:t.name,amt:t.amt,dir:t.dir});STATE.tbc=STATE.tbc.filter(x=>x.id!==d.id);invalidate();persistAll();render()}return true}
+  if(a==='tbcdel'){STATE.tbc=(STATE.tbc||[]).filter(x=>x.id!==d.id);persistAll();render();return true}
   if(a==='fcreset'){STATE.fcEdit=[];STATE.fcOne=[];invalidate();persistAll();render();return true}
   if(a==='fcdel'){STATE.fcOne=(STATE.fcOne||[]).filter(o=>o.id!==d.id);invalidate();persistAll();render();return true}
   if(a==='fcadd'){const n=($('#fo_n').value||'').trim(),v=parseFloat($('#fo_a').value);if(!n||!(v>0)){toast('Add a name and an amount.');return true}(STATE.fcOne=STATE.fcOne||[]).push({id:'fo'+uid(),m:d.m,name:n,amt:v,dir:d.dir});invalidate();persistAll();render();return true}
@@ -128,3 +144,7 @@ function fcOnePanel(m){const L=(STATE.fcOne||[]).filter(o=>o.m===m);
 function fcEditChange(el,d){const m=d.m,id=d.fe,v=parseFloat(el.value);if(!(v>=0)){render();return}
   const mode=view.fcApply||'from',E=(STATE.fcEdit=STATE.fcEdit||[]).filter(e=>!(e.id===id&&e.m===m)&&!(mode==='from'&&e.id===id&&e.mode==='from'&&e.m>m));
   E.push({id,m,mode,amt:v});STATE.fcEdit=E;invalidate();persistAll();setTimeout(render,0)}
+
+/* money we have agreed to pay but not dated yet: not counted until you pick a month */
+function fcTbc(){const L=STATE.tbc||[];if(!L.length)return'';const ms=fcLeft().months.slice(0,12);
+  return`<div class="note" style="border-color:var(--warn,#d99a00)"><b>Not counted yet, date to be confirmed</b>${L.map(t=>`<div class="row" style="gap:8px;margin-top:6px;align-items:center"><span style="flex:1">${esc(t.name)}</span><b>${GBP2(t.amt)}</b><select id="tbc_${t.id}">${ms.map(x=>`<option value="${x.k}">${fmonth(x.k)}</option>`).join('')}</select><button class="btn ghost sm" data-act="tbcin" data-id="${t.id}">Count it in</button><button class="btn ghost sm" data-act="tbcdel" data-id="${t.id}">✕</button></div>`).join('')}</div>`}
