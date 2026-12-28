@@ -58,6 +58,7 @@ function redoInit(){let ch=false;
       td_tx3:{t:'Tax pot: parked for now. Decide the monthly amount later.'},td_tx4:{t:'HMRC tax on shares: the £1,000 a month already includes the interest, which was added at the start and split across the instalments.',done:true},
       td_tx5:{t:'Savings: about £6,000 in Premium Bonds. Assets also show Handyman £4,522, Apex £30,000, Home Help Heroes £768. Check the split between Annie and Sander.',done:true}};
     (STATE.todo||[]).forEach(x=>{const u=T[x.id];if(u)Object.assign(x,u)})}
+  if(!STATE.erin46){STATE.erin46=1;ch=true;(STATE.fcOne=STATE.fcOne||[]).push({id:'fo_erin46',m:'2027-01',day:2,name:'Erin: payment to her, early January',amt:4600,dir:'out'})}
   if(STATE.fcMin==null){STATE.fcMin=100;ch=true}
   if(ch){invalidate();try{persistAll()}catch(e){}}return ch}
 
@@ -127,7 +128,7 @@ const fcVal=(id,k,def)=>{const e=fcPick(id,k);return e?e.amt:def};
 function fcApplyEdits(p,k){const g=id=>fcPick(id,k);
   p.income.forEach(i=>{const e=g(i.id);if(e)i.amount=e.amt});p.bills.forEach(b=>{const e=g(b.id);if(e)b.amount=e.amt});
   p.debts.forEach(d=>{const e=g(d.id);if(e){d.pay=e.amt;d.extra=0}});p.vars.forEach(v=>{const e=g(v.id);if(e)v.budget=e.amt});(p.transfers||[]).forEach(x=>{const e=g(x.id);if(e)x.amount=e.amt});
-  (STATE.fcOne||[]).filter(o=>o.m===k).forEach(o=>{const y=+k.slice(0,4),mo=+k.slice(5,7)-1,n=dim(y,mo),now=thisMonthK(),day=k===now?Math.min(n,(+todayISO().slice(8))+1):Math.min(15,n),date=k+'-'+String(day).padStart(2,'0');
+  (STATE.fcOne||[]).filter(o=>o.m===k).forEach(o=>{const y=+k.slice(0,4),mo=+k.slice(5,7)-1,n=dim(y,mo),now=thisMonthK(),day=o.day?Math.min(o.day,n):k===now?Math.min(n,(+todayISO().slice(8))+1):Math.min(15,n),date=k+'-'+String(day).padStart(2,'0');
     if(o.dir==='in')(p.oneins=p.oneins||[]).push({id:o.id,name:o.name,amount:o.amt,date});else(p.oneoffs=p.oneoffs||[]).push({id:o.id,name:o.name,amount:o.amt,date,pay:'bank'})})}
 function fcAmt(id,m,val,plain){const e=fcPick(id,m);if(plain)return`<span class="am">${GBP(val)}</span>`;
   return`<input class="fe${e?' ch':''}" type="number" step="0.01" data-fe="${id}" data-m="${m}" value="${+(+val).toFixed(2)}" title="${e?'Changed from the plan. ':''}Type a new figure">`}
