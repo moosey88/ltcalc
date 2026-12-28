@@ -35,6 +35,16 @@ function redoInit(){let ch=false;
   if(!Array.isArray(STATE.todo)){STATE.todo=TODO_SEED.map((t,i)=>({id:'td'+i,t,done:false}));ch=true}
   if(!STATE.bizSeed){STATE.bizSeed=1;ch=true;(STATE.assets=STATE.assets||[]);
     ['Apex Business Compliance account','The Farnham Handyman account','Home Help Heroes Ltd account'].forEach((n,i)=>{if(!STATE.assets.some(a=>a.name===n))STATE.assets.push({id:'a_biz'+i,group:'other',owner:'',name:n,value:null})})}
+  if(!STATE.taxV2){STATE.taxV2=1;ch=true;const L=STATE.taxPay=STATE.taxPay||[],nm={tp1:['Self Assessment balance 2025-26','Sander: Self Assessment balance 2025-26'],tp2:['Second payment on account','Sander: second payment on account']};
+    L.forEach(t=>{const r=nm[t.id];if(r&&t.name===r[0])t.name=r[1]});
+    [['tp3','Annie: Self Assessment balance 2025-26','2027-01-31',3306.91],['tp4','Annie: second payment on account','2027-07-31',2268.97]].forEach(([id,name,date,amt])=>{if(!L.some(t=>t.id===id))L.push({id,name,date,amt,paid:false})});
+    L.sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+    (STATE.todo=STATE.todo||[]);['Tax: is the Farnham Handyman account a limited company or a sole trader? That decides the cheapest way to use the roughly £4,000 in it.',
+     'Tax: decide how to pay the January bills (Sander £6,816.72 and Annie £3,306.91): savings first, then a payment plan with HMRC for the rest. HMRC charges interest of roughly 8% while on a plan. Confirm the current rate on GOV.UK.',
+     'Tax: ask the accountant whether the July payments on account (Sander £2,605.58, Annie £2,268.97) can be reduced if this year\'s income is lower.',
+     'Tax: January 2028 will bring another bill of similar size. Start a monthly tax pot (about £780 a month for Sander and Annie together is a starting guess) and put 30 to 35% of any untaxed income aside the day it arrives.',
+     'Tax: HMRC tax on shares, £1,000 a month, about £29,900 outstanding to Sep 2029. Ask whether interest is running and whether it is already a payment plan (it may stop the online plan for the Self Assessment).',
+     'Savings: how much is in Premium Bonds and other savings today? Needed to decide how much of the tax can be paid without a payment plan.'].forEach((t,i)=>{if(!STATE.todo.some(x=>x.id==='td_tx'+i))STATE.todo.push({id:'td_tx'+i,t,done:false})})}
   if(STATE.fcMin==null){STATE.fcMin=100;ch=true}
   if(ch){invalidate();try{persistAll()}catch(e){}}return ch}
 
