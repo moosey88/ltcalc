@@ -120,6 +120,7 @@ document.addEventListener('change',async e=>{
   if(d.fx)return;
   if(d.fe!==undefined){fcEditChange(el,d);return}
   if(d.fa){view.fcApply=d.fa;render();return}
+  if(d.mortm!==undefined){view.mortM=el.value;render();return}
   if((d.xe!==undefined||d.xal!==undefined||d.xtab!==undefined)&&typeof xmasChange==='function'){xmasChange(el,d);return}
   if(el.id==='e_pay'){el.dataset.touched='1';return}
   if(el.id==='e_note'){try{const p=(STATE.payMem||{})[merchKey(el.value.trim())];const s=document.getElementById('e_pay');if(p&&s&&!s.dataset.touched)s.value=p}catch(e){}return}
