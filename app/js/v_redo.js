@@ -59,6 +59,7 @@ function redoInit(){let ch=false;
       td_tx5:{t:'Savings: about £6,000 in Premium Bonds. Assets also show Handyman £4,522, Apex £30,000, Home Help Heroes £768. Check the split between Annie and Sander.',done:true}};
     (STATE.todo||[]).forEach(x=>{const u=T[x.id];if(u)Object.assign(x,u)})}
   if(!STATE.erin46){STATE.erin46=1;ch=true;(STATE.fcOne=STATE.fcOne||[]).push({id:'fo_erin46',m:'2027-01',day:2,name:'Erin: payment to her, early January',amt:4600,dir:'out'})}
+  if(!STATE.ctaxFree){STATE.ctaxFree=1;ch=true;const E=STATE.fcEdit=STATE.fcEdit||[];['2027-02','2027-03'].forEach(m=>{if(!E.some(e=>e.id==='b_ctax'&&e.m===m))E.push({id:'b_ctax',m,mode:'one',amt:0})})}
   if(STATE.fcMin==null){STATE.fcMin=100;ch=true}
   if(ch){invalidate();try{persistAll()}catch(e){}}return ch}
 
