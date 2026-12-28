@@ -40,9 +40,9 @@ function redoInit(){let ch=false;
 
 /* ---- Forecast: nothing moves into savings except the minimum, so you see what really builds up in the bank ---- */
 let FL=null,FLk='';
-function fcLeft(){const k=fcKey()+JSON.stringify([STATE.fcMin,STATE.fcRest,STATE.asOf,todayISO()]);if(FL&&FLk===k)return FL;
+function fcLeft(){const k=fcKey()+JSON.stringify([STATE.fcMin,STATE.fcRest,STATE.asOf,todayISO(),STATE.fcEdit,STATE.fcOne]);if(FL&&FLk===k)return FL;
   const now=thisMonthK(),cut=(STATE.asOf&&STATE.asOf.slice(0,7)===now?STATE.asOf:todayISO()).slice(8)*1;
-  const planOf=m=>{const p=clone(planFor(m));p.savings.sweep=false;p.savings.monthly=Math.max(p.savings.monthly||0,STATE.fcMin||0);
+  const planOf=m=>{const p=clone(planFor(m));fcApplyEdits(p,m);p.savings.sweep=false;p.savings.monthly=Math.max(p.savings.monthly||0,STATE.fcMin||0);
     if(m===now&&!STATE.fcRest){/* the bank balance you typed already has everything up to its date; spending not marked has not happened */
       p.vars.forEach(v=>{v.budget=0;v.pot=null});p.bills=p.bills.filter(b=>(b.day||1)>cut);p.debts=p.debts.filter(d=>(d.day||1)>cut);p.transfers=(p.transfers||[]).filter(x=>(x.day||2)>cut)}
     return p};
@@ -90,4 +90,31 @@ function redoAct(a,d){
   if(a==='addtaxpay'){(STATE.taxPay=STATE.taxPay||[]).push({id:'tp'+uid(),name:'Tax payment',date:addDays(todayISO(),30),amt:0,paid:false});invalidate();persistAll();render();return true}
   if(a==='addtodo'){(STATE.todo=STATE.todo||[]).push({id:'td'+uid(),t:'',done:false});persistAll();render();return true}
   if(a==='applystart'){const p=draft();STARTING.forEach(s=>{if(!s.has(p))s.add(p)});toast('Added to your draft. Press Save plan.');render();return true}
+  if(a==='fcreset'){STATE.fcEdit=[];STATE.fcOne=[];invalidate();persistAll();render();return true}
+  if(a==='fcdel'){STATE.fcOne=(STATE.fcOne||[]).filter(o=>o.id!==d.id);invalidate();persistAll();render();return true}
+  if(a==='fcadd'){const n=($('#fo_n').value||'').trim(),v=parseFloat($('#fo_a').value);if(!n||!(v>0)){toast('Add a name and an amount.');return true}(STATE.fcOne=STATE.fcOne||[]).push({id:'fo'+uid(),m:d.m,name:n,amt:v,dir:d.dir});invalidate();persistAll();render();return true}
   return false}
+
+/* ---- change a figure for one month, or from that month on, and the Forecast moves (the saved plan is not touched) ---- */
+function fcPick(id,k){let one=null,fr=null;(STATE.fcEdit||[]).forEach(e=>{if(e.id!==id)return;if(e.mode==='one'&&e.m===k)one=e;else if(e.mode==='from'&&e.m<=k&&(!fr||e.m>=fr.m))fr=e});return one||fr}
+const fcVal=(id,k,def)=>{const e=fcPick(id,k);return e?e.amt:def};
+function fcApplyEdits(p,k){const g=id=>fcPick(id,k);
+  p.income.forEach(i=>{const e=g(i.id);if(e)i.amount=e.amt});p.bills.forEach(b=>{const e=g(b.id);if(e)b.amount=e.amt});
+  p.debts.forEach(d=>{const e=g(d.id);if(e){d.pay=e.amt;d.extra=0}});p.vars.forEach(v=>{const e=g(v.id);if(e)v.budget=e.amt});(p.transfers||[]).forEach(x=>{const e=g(x.id);if(e)x.amount=e.amt});
+  (STATE.fcOne||[]).filter(o=>o.m===k).forEach(o=>{const y=+k.slice(0,4),mo=+k.slice(5,7)-1,n=dim(y,mo),now=thisMonthK(),day=k===now?Math.min(n,(+todayISO().slice(8))+1):Math.min(15,n),date=k+'-'+String(day).padStart(2,'0');
+    if(o.dir==='in')(p.oneins=p.oneins||[]).push({id:o.id,name:o.name,amount:o.amt,date});else(p.oneoffs=p.oneoffs||[]).push({id:o.id,name:o.name,amount:o.amt,date,pay:'bank'})})}
+function fcAmt(id,m,val,plain){const e=fcPick(id,m);if(plain)return`<span class="am">${GBP(val)}</span>`;
+  return`<input class="fe${e?' ch':''}" type="number" step="0.01" data-fe="${id}" data-m="${m}" value="${+(+val).toFixed(2)}" title="${e?'Changed from the plan. ':''}Type a new figure">`}
+function fcEditBar(m){const n=(STATE.fcEdit||[]).length+(STATE.fcOne||[]).length,ap=view.fcApply||'from';
+  return`<div class="fcbar"><span class="small ink2">Change any figure below and the Forecast moves. Apply it to:</span>
+   <label><input type="radio" name="fcap" data-fa="from" ${ap==='from'?'checked':''}> ${fmonth(m)} and every month after</label>
+   <label><input type="radio" name="fcap" data-fa="one" ${ap==='one'?'checked':''}> ${fmonth(m)} only</label>
+   ${n?`<button class="btn ghost sm" data-act="fcreset">Put everything back to the plan (${n})</button>`:''}</div>`}
+function fcOnePanel(m){const L=(STATE.fcOne||[]).filter(o=>o.m===m);
+  return`<div class="panel c12"><div class="lbl">One-off money in or big expenses in ${fmonth(m)}</div>
+   ${L.map(o=>`<div class="fld"><i class="fdt"></i><span class="nm">${esc(o.name)} <span class="muted small">${o.dir==='in'?'money in':'big expense'}</span></span><span class="fill"></span><span class="am ${o.dir==='in'?'pos':''}">${o.dir==='in'?'+':'−'}${GBP(o.amt)}</span><button class="btn ghost sm" data-act="fcdel" data-id="${o.id}" style="margin-left:8px">✕</button></div>`).join('')||'<p class="muted small" style="margin:4px 0">None added for this month.</p>'}
+   <div class="row" style="gap:6px;margin-top:6px"><input id="fo_n" placeholder="What" style="width:200px"><input id="fo_a" type="number" step="0.01" placeholder="£" style="width:100px">
+   <button class="btn ghost sm" data-act="fcadd" data-dir="in" data-m="${m}">+ Money in</button><button class="btn ghost sm" data-act="fcadd" data-dir="out" data-m="${m}">+ Big expense</button></div></div>`}
+function fcEditChange(el,d){const m=d.m,id=d.fe,v=parseFloat(el.value);if(!(v>=0)){render();return}
+  const mode=view.fcApply||'from',E=(STATE.fcEdit=STATE.fcEdit||[]).filter(e=>!(e.id===id&&e.m===m)&&!(mode==='from'&&e.id===id&&e.mode==='from'&&e.m>m));
+  E.push({id,m,mode,amt:v});STATE.fcEdit=E;invalidate();persistAll();setTimeout(render,0)}

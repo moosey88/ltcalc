@@ -254,3 +254,6 @@ tr.xsub td{font-weight:600;font-size:13px;border-top:1px solid var(--line,#dde3e
 /* More menu */
 .navmore{margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .ng .morebtn{border:1px dashed var(--line)}
+
+.fcbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:12px 0 4px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px}.fcbar label{font-size:.85rem;display:flex;gap:5px;align-items:center}
+input.fe{width:92px;text-align:right;padding:2px 6px;font:inherit;font-weight:650;border:1px solid transparent;background:transparent;border-radius:6px}input.fe:hover,input.fe:focus{border-color:var(--line);background:var(--surface)}input.fe.ch{color:var(--accent,#2563eb);border-color:var(--line)}
