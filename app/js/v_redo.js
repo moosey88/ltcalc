@@ -52,7 +52,7 @@ function forecastTop(S){
     :`<div class="note" style="border-color:var(--bad)"><b class="neg">About ${GBP(-room)} has to come from savings or elsewhere before ${fdate(low.t)}.</b> The lowest cash ahead is ${GBP(low.tru)} (after setting aside what you owe Amex), against your ${GBP(buf)} buffer.</div>`;
   return`<div class="panel c12"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:10px"><h2 style="margin:0">Cash left at the end of each month <span class="muted small">carried over month to month</span></h2>
     <label class="small">Minimum into Premium Bonds each month £ ${F('state','fcMin','num',STATE.fcMin??100,'style="width:80px"')}</label></div>
-   <p class="small ink2" style="margin:6px 0 8px">If every budget is kept and nothing else moves into savings. The start is your real bank balance, so typing today's balance on Today or Cash and bank resets it. The trend line is heading <b>${T.b>=0?'up':'down'} about ${GBP(Math.abs(T.b))} a month</b>. The red warning at the top of the page leaves out the £100 minimum, so its figure is a little different.</p>
+   <p class="small ink2" style="margin:6px 0 8px">If every budget is kept and nothing else moves into savings. The start is your real bank balance, so typing today's balance on Today or Cash and bank resets it. The trend line is heading <b>${T.b>=0?'up':'down'} about ${GBP(Math.abs(T.b))} a month</b>.</p>
    ${banner}${lineChart('fcl',rows,{label:'Cash left at the end of each month',buffer:buf,series:[{k:'end',c:'var(--good)',name:'Cash left'},{k:'trend',c:'var(--muted)',name:'Trend',dash:1}]})}</div>`}
 
 /* ---- Tax: payments you type in, taken from the bank on their date ---- */
